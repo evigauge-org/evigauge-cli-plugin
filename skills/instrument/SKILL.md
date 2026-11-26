@@ -177,8 +177,10 @@ Two silent-emptiness traps:
    and wants reliability/decomposition panels, tell them to enable capture_text
    for the workspace, OR set `evigauge.query_text`/`evigauge.outcome_text` explicitly.
    Direct-HTTP and native-OTLP routes set the attributes themselves — no gate.
-2. **16 KB cap.** Text is truncated at 16384 bytes; very long prompts/answers keep
-   only the first 16 KB.
+2. **64 KB cap.** Text is truncated at 65536 bytes; very long prompts/answers keep
+   only the first 64 KB. (Raised from 16 KB in `0.1.0a34`; tunable on the SDK with
+   the `EVIGAUGE_TEXT_CAP_BYTES` env var. On the direct-HTTP / native-OTLP routes you
+   cap it yourself — match this value so what you send equals what is stored.)
 
 (Query/outcome/decision/sources are PII-redacted at ingest — expected.)
 
@@ -208,12 +210,12 @@ version history. Render the messages with **role headers**:
 ```python
 # ✅ CORRECT — the boundary is visible, so the per-call content can be masked out
 qt = "\n\n".join(f"{m['role']}:\n{m['content']}" for m in messages)
-span.set_attribute("evigauge.query_text", qt[:16384])
+span.set_attribute("evigauge.query_text", qt[:65536])
 ```
 ```typescript
 // ✅ CORRECT (TS)
 const qt = messages.map(m => `${m.role}:\n${m.content}`).join("\n\n");
-span.setAttribute("evigauge.query_text", qt.slice(0, 16384));
+span.setAttribute("evigauge.query_text", qt.slice(0, 65536));
 ```
 
 The `evigauge-trace` SDK (>= 0.1.0a13) does this for you on the auto-instrument path.
@@ -304,8 +306,9 @@ something to assume). If they pass `$ARGUMENTS` that already decides the route (
      (the `--pre` is REQUIRED — every release is an alpha; `<0.1.0a12`
      dead-letters every auto-instrumented span, and `<0.1.0a13` space-joins the
      captured prompt so the prompt registry splits per call — RULE 4). Add
-     `[litellm]` if litellm present. The current release is **`0.1.0a33`**, which
-     adds `init(app="...")` (one app per project — see "Name the application").
+     `[litellm]` if litellm present. The current release is **`0.1.0a34`**, which
+     raises the captured-text cap to 64 KB (tunable via `EVIGAUGE_TEXT_CAP_BYTES`);
+     `init(app="...")` one-app-per-project landed in a33 — see "Name the application".
    - Native OTLP (Python): `opentelemetry-sdk opentelemetry-exporter-otlp-proto-http`.
    - Next.js / Node: `@vercel/otel @opentelemetry/api` (or `@opentelemetry/sdk-*`).
 5. **Instrument** by adapting the matching template to the user's real

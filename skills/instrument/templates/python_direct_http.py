@@ -99,9 +99,9 @@ def build_span(
     if end_user:
         attrs["evigauge.end_user"] = end_user
     if query_text:
-        attrs["evigauge.query_text"] = query_text[:16384]        # PLAIN string
+        attrs["evigauge.query_text"] = query_text[:65536]        # PLAIN string (64 KB cap, matches ingest)
     if outcome_text:
-        attrs["evigauge.outcome_text"] = outcome_text[:16384]     # PLAIN string
+        attrs["evigauge.outcome_text"] = outcome_text[:65536]     # PLAIN string (64 KB cap, matches ingest)
     # Prompt identity — FLAT keys. `evigauge.prompt.id` (dotted) is NOT in the envelope
     # and would dead-letter the whole span.
     if prompt_id:

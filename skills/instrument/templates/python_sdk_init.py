@@ -3,7 +3,7 @@
 Install:  pip install --upgrade --pre "evigauge-trace>=0.1.0a13"
           # --pre is REQUIRED (every release is an alpha). <0.1.0a12 dead-letters
           # every auto-instrumented span; <0.1.0a13 space-joins the captured
-          # prompt (splits the prompt registry). Current release: 0.1.0a33.
+          # prompt (splits the prompt registry). Current release: 0.1.0a34.
 
 Call init() ONCE, as early as possible in process startup (before the LLM
 clients you want auto-instrumented are used). The agent adapting this template
@@ -88,9 +88,9 @@ def annotate_current_span(
     if span is None:
         return
     if query_text:
-        span.set_attribute("evigauge.query_text", query_text[:16384])    # PLAIN string
+        span.set_attribute("evigauge.query_text", query_text[:65536])    # PLAIN string (64 KB cap)
     if outcome_text:
-        span.set_attribute("evigauge.outcome_text", outcome_text[:16384])  # PLAIN string
+        span.set_attribute("evigauge.outcome_text", outcome_text[:65536])  # PLAIN string (64 KB cap)
     # Flat, un-dotted keys. `evigauge.prompt.id` is NOT in the envelope and would
     # dead-letter the whole span.
     if prompt_id:

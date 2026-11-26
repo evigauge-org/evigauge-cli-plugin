@@ -94,15 +94,15 @@ export function setEvigaugeReasoning(
 /**
  * Capture the user query + final answer — PLAIN strings, never JSON.
  * Put `query` on the EARLIEST span and `outcome` on the LATEST span of the trace
- * (engines take first-non-empty query / last-non-empty outcome). ~16 KB cap.
+ * (engines take first-non-empty query / last-non-empty outcome). ~64 KB cap.
  */
 export function setEvigaugeText(span: Span, text: { query?: string; outcome?: string }): void {
   if (text.query) span.setAttribute("evigauge.query_text", text.query.slice(0, TEXT_CAP));
   if (text.outcome) span.setAttribute("evigauge.outcome_text", text.outcome.slice(0, TEXT_CAP));
 }
 
-/** Evigauge truncates text at 16 KB; slicing here keeps what we send == what is stored. */
-const TEXT_CAP = 16384;
+/** Evigauge truncates text at 64 KB; slicing here keeps what we send == what is stored. */
+const TEXT_CAP = 65536;
 
 export interface ChatMessage { role: string; content: string }
 
