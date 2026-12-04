@@ -1,0 +1,15 @@
+{
+  "description": "Evigauge dev-log nudge (no-op unless the repo ran the dev-log init).",
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/devlog-stop.sh\""
+          }
+        ]
+      }
+    ]
+  }
+}
