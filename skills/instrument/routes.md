@@ -158,6 +158,34 @@ for the SDK/OTLP/direct routes). Pick this route when the user wants tracing
 **without touching their code** beyond the client's base URL — or explicitly asks
 for the Gateway / to "reduce the SDK dependency".
 
+### Gateway vs SDK — what each one sees
+
+> **Gateway = drop-in LLM cost & call observability (one span per call, no code).**
+> **SDK = full agentic observability (the entire execution graph — tools, MCP,
+> A2A, SQL, guardrails, reasoning).**
+> Use the Gateway when you can't touch the code or only need spend/quality per
+> call; use the SDK when you need to see *how* the agent actually behaved. They
+> share the same backend, so you can start with the Gateway and add the SDK later
+> without losing data.
+
+The Gateway is an **out-of-process proxy** — it only sees the HTTP request/response
+of each LLM call that routes through it, and writes **one standalone span per call**
+(no parent/child). So:
+
+- **It CAN capture:** prompt + completion text, model, provider, token usage
+  (input/output/cache-read), cost, latency, success/error, and project/app
+  attribution — across OpenAI/Anthropic/Gemini (incl. BYOK). Per-call quality
+  scoring applies.
+- **It CANNOT capture** (these happen *inside your app*, never crossing the proxy):
+  multi-step/agentic call **structure** (no decision graph or decomposition),
+  **agent-to-agent (A2A)** handoffs, **tool / function-call execution**, **MCP**
+  calls, **SQL / database** calls, **guardrails**, retrieval/RAG steps, reasoning
+  steps, and non-LLM compute.
+
+For any of the "cannot" list, use the **SDK (Route 2)** or OTLP/direct
+(Routes 0/1) — the SDK auto-instruments and emits the typed spans (`agent`,
+`guardrail`, `retrieval`, `decomposer`, tool spans, …) that reconstruct the graph.
+
 ## Refused paths (secrets)
 
 - **Browser React:** never emit directly from the browser — the API key would ship

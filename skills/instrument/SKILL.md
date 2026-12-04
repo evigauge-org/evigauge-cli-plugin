@@ -146,6 +146,16 @@ in the background — no SDK, no `evigauge.*` attributes. See `routes.md` Route 
 `templates/gateway_openai_client.py`. Prefer it when the user says "reduce the SDK
 dependency" or "just trace my existing OpenAI/LangChain/LiteLLM calls".
 
+**Scope — set expectations.** The Gateway is a proxy: it sees only the LLM
+request/response and writes **one span per call**. It gives you cost, tokens,
+latency, prompt/response and per-call quality — but it **cannot** see tool/MCP
+execution, agent-to-agent handoffs, SQL/DB calls, guardrails, or reasoning
+structure (those run inside the app and never cross the proxy). If the user needs
+that agentic detail — the decision graph, reliability/decomposition panels — route
+them to the **SDK (Route 2)** or OTLP/direct, not the Gateway. One line:
+*Gateway = drop-in LLM cost & call observability; SDK = full agentic observability.
+Same backend, so Gateway now and add the SDK later loses nothing.*
+
 ### Name the application — one app per project
 
 A project holds **one** application's history. The first app to send telemetry
