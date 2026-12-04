@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# pxcore MCP launcher. Self-locates the plugin root so PYTHONPATH needs no host
+# interpolation — Codex's config.toml can't expand ${PLUGIN_ROOT}, so the shim does it.
+# The MCP config points its `command` at this file; the vendor dir is always ../vendor.
+set -euo pipefail
+DIR="$(cd "$(dirname "$0")/.." && pwd)"
+if [ "${1:-}" = "--print-pythonpath" ]; then
+  echo "$DIR/vendor"
+  exit 0
+fi
+exec env PYTHONPATH="$DIR/vendor${PYTHONPATH:+:$PYTHONPATH}" python3 -m pxcore_mcp "$@"

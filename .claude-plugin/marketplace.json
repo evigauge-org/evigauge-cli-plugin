@@ -7,9 +7,9 @@
   "plugins": [
     {
       "name": "evigauge",
-      "source": ".",
-      "displayName": "Evigauge Instrument",
-      "description": "Detects your stack and instruments it for Evigauge observability the right way, then verifies a span lands with zero dead-letters.",
+      "source": "./dist/claude",
+      "displayName": "Evigauge",
+      "description": "Instrument any project for Evigauge observability, calibrate pxcore token compression, audit for leaks, and keep a reasoning-aware dev-log.",
       "category": "observability",
       "tags": ["observability", "opentelemetry", "otlp", "tracing", "llm", "agents"],
       "homepage": "https://evigauge.ai",

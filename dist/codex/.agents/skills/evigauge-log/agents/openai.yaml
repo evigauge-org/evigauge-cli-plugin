@@ -1,0 +1,3 @@
+interface:
+  display_name: "Evigauge Log"
+  short_description: "Maintain and query a local, relational, agent-queryable dev-log — a committed knowledge graph of how this codebase was b"

@@ -1,13 +1,25 @@
-# Evigauge Instrument — coding-CLI plugin
+# Evigauge — coding-CLI plugin
 
 An agentic plugin that wires any project into **Evigauge observability** correctly.
-Install it into your coding CLI (Claude Code), then run `/evigauge:instrument` — it
-detects your stack, picks the right integration route, writes the code and env,
-and **verifies a span lands with zero dead-letters** before it calls the job done.
+Install it into your coding CLI — **Claude Code, OpenAI Codex CLI, or Google
+Antigravity** — then invoke the `instrument` skill: it detects your stack, picks the
+right integration route, writes the code and env, and **verifies a span lands with
+zero dead-letters** before it calls the job done.
 
 It is *packaged expertise*, not a code generator: the plugin gives your CLI the
 Evigauge integration decision tree, the exact wire contract, and every silent
 dead-letter trap, and the CLI's agent instruments your actual code from it.
+
+**One plugin, three harnesses.** The skills, the pxcore MCP tools, and the dev-log
+auto-nudge work identically on all three. Only the invocation differs:
+
+| Harness | Invoke a skill | Install |
+|---|---|---|
+| Claude Code | `/evigauge:instrument` | `/plugin marketplace add evigauge-org/evigauge-cli-plugin` |
+| OpenAI Codex CLI | `$evigauge-instrument` (or the `/skills` picker) | [`INSTALL-codex.md`](INSTALL-codex.md) |
+| Google Antigravity | `/evigauge-instrument` (or model-decided) | [`INSTALL-antigravity.md`](INSTALL-antigravity.md) |
+
+Examples below use the Claude Code form; substitute your harness's form from the table.
 
 ## What it does
 
@@ -118,7 +130,7 @@ so it never leaves your machine.
 ## pxcore token compression — bundled MCP tools
 
 The plugin bundles **pxcore** (pure stdlib, under `vendor/`) and registers an MCP server, so
-four token-saving tools are available in Claude Code: `pxcore_read`, `pxcore_run`,
+four token-saving tools are available in every harness: `pxcore_read`, `pxcore_run`,
 `pxcore_grep`, `pxcore_view`. They render **dense, reference** output (large file reads,
 command output, logs) as an image the model reads with its **native vision** — cutting input
 tokens — while keeping anything the model must reproduce verbatim (ids, paths, hashes, code
@@ -135,19 +147,31 @@ then it safely returns text):
    as image tokens, not flattened text (one-time check).
 
 For bigger savings (the system prompt + history, which an MCP tool can't reach), run the
-separate **`pxcore-proxy`** CLI and point Claude Code at it with `ANTHROPIC_BASE_URL` — see
-`/evigauge:compress proxy`. The proxy is a standalone CLI (needs `httpx`), not part of this
-plugin's MCP bundle.
+separate **`pxcore-proxy`** CLI and point your harness's LLM traffic through it — see
+`/evigauge:compress proxy`. The proxy is **provider-aware**: it compresses **Anthropic,
+OpenAI, and Gemini** request shapes (routed by request path, or pinned with
+`PXCORE_PROVIDER`), so point Claude Code at it with `ANTHROPIC_BASE_URL`, an OpenAI-SDK
+client with `OPENAI_BASE_URL`, or a Gemini client at its base URL. It is a standalone CLI
+(needs `httpx`), not part of this plugin's MCP bundle.
 
 ## Install
+
+**Claude Code:**
 
 ```
 /plugin marketplace add evigauge-org/evigauge-cli-plugin
 /plugin install evigauge@evigauge
 ```
 
-**Local checkout:** `/plugin marketplace add ./evigauge-cli-plugin`, then the same
-`/plugin install`. Validate any layout with `claude plugin validate .`.
+The marketplace entry points at the generated `dist/claude/` plugin. **Local checkout:**
+`/plugin marketplace add ./evigauge-cli-plugin`, then the same `/plugin install`.
+
+**OpenAI Codex CLI:** see [`INSTALL-codex.md`](INSTALL-codex.md) — marketplace add, or
+`dist/codex/install.sh` for the per-project / CLI path (including the `~/.codex` Stop-hook
+fallback for harnesses that fire plugin hooks only in the desktop app).
+
+**Google Antigravity:** see [`INSTALL-antigravity.md`](INSTALL-antigravity.md) —
+`agy plugin install ./dist/antigravity`.
 
 ## Use
 
@@ -177,27 +201,46 @@ Evigauge — but you may **not** redistribute, resell, sublicense, or fork it. S
 
 ## Layout
 
+The repo is **source + generator + generated output**. You edit `src/`; a stdlib-Python
+generator (`build/build.py`) emits one distribution per harness into `dist/`. CI fails if a
+committed `dist/` differs from a fresh build (`python build/build.py --check`), so the
+generator is the only writer of `dist/`.
+
 ```
-tools/evigauge-cli-plugin/
-  .claude-plugin/
-    plugin.json           # manifest (name: evigauge)
-    marketplace.json      # git-installable marketplace entry
-  skills/instrument/
-    SKILL.md              # the decision procedure + wire contract + traps (HITL-gated)
-    routes.md             # per-route deep reference
-    templates/            # correct-by-construction starting points
-      python_sdk_init.py
-      python_direct_http.py
-      nextjs_instrumentation.ts
-      node_otlp_setup.ts
-      evigauge_attributes.ts
-      verify_span.py
-      verify_span.ts
-      env.example.block
-  skills/secure/
-    SKILL.md              # /evigauge:secure — prompt-injection audit + HITL mitigation
-  skills/compress/
-    SKILL.md              # /evigauge:compress — pxcore token compression setup
-  vendor/                 # bundled pxcore (pure stdlib) for the compress MCP tools
-  README.md
+evigauge-cli-plugin/
+  src/                         # CANONICAL source — edit here
+    plugin.meta.json           # name/version/author (shared by all manifests)
+    skills/evigauge-{instrument,secure,log,compress}/
+      SKILL.md                 # Claude-flavored source; neutralized per harness at build
+      templates/ | routes.md   # bundled assets (instrument)
+    mcp/servers.json           # pxcore MCP server spec
+    bin/pxcore-mcp             # self-locating shim (Codex)
+    hooks/                     # dev-log Stop hook
+      devlog_core.py           # harness-neutral logic
+      claude.sh | codex.py | antigravity.py   # per-harness wrappers
+      spec.json
+  build/
+    build.py                   # discovers targets, emits dist/, --check drift gate
+    neutralize.py              # per-harness token rewriting + frontmatter filtering
+    targets/{claude,codex,antigravity}.py      # per-harness emitters
+  dist/                        # GENERATED — never hand-edit; committed for install
+    claude/        (.claude-plugin/plugin.json, skills/, .mcp.json, hooks/)
+    codex/         (.codex-plugin/plugin.json, .agents/skills/, .mcp.json, hooks/, install.sh)
+    antigravity/   (plugin.json, .agents/skills/, mcp_config.json, hooks.json)
+  .claude-plugin/marketplace.json   # Claude Code marketplace entry → ./dist/claude
+  vendor/                      # bundled pxcore (pinned to vendor/SDK_VERSION)
+  tests/                       # generator, neutralization, hook, and per-target build tests
+  README.md | INSTALL-codex.md | INSTALL-antigravity.md
 ```
+
+### Building & contributing
+
+```bash
+python build/build.py build     # regenerate dist/ from src/
+python build/build.py --check   # fail if committed dist/ is stale (the CI gate)
+python -m pytest tests/ -q       # generator + neutralization + hook + build tests
+```
+
+Edit skills, hooks, and MCP spec under `src/` only, then rebuild and commit `dist/`.
+To bump the bundled pxcore: update `vendor/SDK_VERSION`, re-vendor `pxcore`/`pxcore_mcp`
+from that `evigauge-trace` release, and rebuild.

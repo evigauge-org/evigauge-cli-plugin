@@ -29,7 +29,8 @@ __all__ = [
     "BlockHint", "BlockLabel", "Decision", "Geometry", "ImageWithFactsheet",
     "KeepText", "ModelProfile", "Rendered",
     # in-code integration (Pattern A) — imported lazily below to avoid an import cycle
-    "to_anthropic", "to_openai", "compress_anthropic",
+    "to_anthropic", "to_openai", "to_gemini",
+    "compress_anthropic", "compress_openai", "compress_openai_responses", "compress_gemini",
 ]
 
 __version__ = "0.1.0"
@@ -44,7 +45,9 @@ DEFAULT_MAX_PAGES = 16
 def __getattr__(name: str):
     # lazy re-export: integrations imports pxcore, so bind these on first access, not at
     # module load, to avoid a circular import.
-    if name in ("to_anthropic", "to_openai", "compress_anthropic"):
+    if name in ("to_anthropic", "to_openai", "to_gemini",
+                "compress_anthropic", "compress_openai", "compress_openai_responses",
+                "compress_gemini"):
         from pxcore import integrations
         return getattr(integrations, name)
     raise AttributeError(f"module 'pxcore' has no attribute {name!r}")
