@@ -52,3 +52,18 @@ def write_text(path: str, text: str, *, executable: bool = False) -> None:
         fh.write(text)
     if executable:
         os.chmod(path, 0o755)
+
+
+def copy_hook_files(src: dict, dist: str, target: str) -> str:
+    """Copy the dev-log hook core + this target's Stop wrapper into dist/<t>/hooks/.
+    Returns the wrapper filename for the emitter to reference in hooks.json."""
+    spec = src["hooks"]["hooks"][0]
+    src_hooks = os.path.join(src["src"], "hooks")
+    hd = os.path.join(dist, "hooks")
+    os.makedirs(hd, exist_ok=True)
+    shutil.copy2(os.path.join(src_hooks, spec["core"]), os.path.join(hd, spec["core"]))
+    wrapper = spec["wrappers"][target]
+    dst = os.path.join(hd, wrapper)
+    shutil.copy2(os.path.join(src_hooks, wrapper), dst)
+    os.chmod(dst, 0o755)
+    return wrapper

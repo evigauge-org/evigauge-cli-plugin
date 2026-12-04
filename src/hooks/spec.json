@@ -4,11 +4,11 @@
       "id": "devlog-nudge",
       "event": "Stop",
       "description": "On task finish, nudge the agent to enrich pending dev-log commit entries. No-op unless the repo ran the dev-log init. Never blocks a turn.",
-      "core": "hooks/devlog_core.py",
+      "core": "devlog_core.py",
       "wrappers": {
-        "claude": "hooks/wrappers/claude.sh",
-        "codex": "hooks/wrappers/codex.py",
-        "antigravity": "hooks/wrappers/antigravity.py"
+        "claude": "claude.sh",
+        "codex": "codex.py",
+        "antigravity": "antigravity.py"
       }
     }
   ]

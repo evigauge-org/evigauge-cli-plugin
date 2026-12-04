@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import os
 
-from targets._common import copy_skill, copy_vendor, write_json
+from targets._common import copy_hook_files, copy_skill, copy_vendor, write_json
 
 
 def emit(src: dict, dist: str) -> None:
@@ -30,17 +30,12 @@ def emit(src: dict, dist: str) -> None:
                                      "env": env}}
     })
 
-    # Dev-log Stop hook (Task 9 refactors the wrapper; the current script is copied here).
-    import shutil
-    hd = os.path.join(dist, "hooks")
-    os.makedirs(hd)
-    shutil.copy2(os.path.join(src["root"], "hooks", "devlog-stop.sh"),
-                 os.path.join(hd, "devlog-stop.sh"))
-    os.chmod(os.path.join(hd, "devlog-stop.sh"), 0o755)
+    # Dev-log Stop hook: copy core + the Claude wrapper, wire hooks.json (Claude shape).
+    wrapper = copy_hook_files(src, dist, "claude")
     write_json(os.path.join(dist, "hooks", "hooks.json"), {
         "description": "Evigauge dev-log nudge (no-op unless the repo ran the dev-log init).",
         "hooks": {"Stop": [{"hooks": [{"type": "command",
-                  "command": 'bash "${CLAUDE_PLUGIN_ROOT}/hooks/devlog-stop.sh"'}]}]},
+                  "command": 'bash "${CLAUDE_PLUGIN_ROOT}/hooks/' + wrapper + '"'}]}]},
     })
 
     copy_vendor(src["root"], dist)
