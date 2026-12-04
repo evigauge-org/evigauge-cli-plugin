@@ -281,6 +281,98 @@ def compress_openai(body: Dict[str, Any], *, model: Optional[str] = None,
     return new, saved
 
 
+# --- OpenAI Responses API compression ---------------------------------------
+#
+# The Responses API (/v1/responses) uses `instructions` (the system prompt, text-only) plus
+# `input` — a string (the active turn) or a list of items. Input *message* items carry content
+# as a string or a list of parts whose TEXT type is "input_text" and IMAGE type is
+# "input_image" (image_url is a plain string/data-URI) — NOT the Chat Completions
+# "text"/"image_url" shapes. Images are user-role only, same constraint as chat completions.
+
+def _rewrite_responses_text(text: str, profile: ModelProfile, *,
+                            hint: Optional[BlockHint]) -> Tuple[Optional[List[Dict[str, Any]]], int]:
+    """Text -> Responses input parts if any page images, else (None, 0) meaning 'keep original'."""
+    pages = paginate(text, profile.geometry)
+    out: List[Dict[str, Any]] = []
+    saved = 0
+    imaged = False
+    for pg in pages:
+        d = pxcore.decide(pg, profile, hint=hint)
+        if isinstance(d, ImageWithFactsheet):
+            imaged = True
+            uri = "data:image/png;base64," + base64.b64encode(d.png).decode("ascii")
+            out.append({"type": "input_image", "image_url": uri})
+            if d.factsheet:
+                out.append({"type": "input_text", "text": d.factsheet})
+            saved += d.saved_tokens
+        else:
+            out.append({"type": "input_text", "text": pg})
+    if not imaged:
+        return None, 0
+    return out, saved
+
+
+def _rewrite_responses_content(content: Any, profile: ModelProfile, *,
+                               hint: Optional[BlockHint]) -> Tuple[Any, int]:
+    if isinstance(content, str):
+        parts, s = _rewrite_responses_text(content, profile, hint=hint)
+        return (parts if s else content), s
+    if isinstance(content, list):
+        out, saved = [], 0
+        for part in content:
+            if isinstance(part, dict) and part.get("type") == "input_text" and part.get("text"):
+                parts, s = _rewrite_responses_text(part["text"], profile, hint=hint)
+                if s:
+                    out.extend(parts)
+                    saved += s
+                else:
+                    out.append(part)
+            else:
+                out.append(part)
+        return out, saved
+    return content, 0
+
+
+def compress_openai_responses(body: Dict[str, Any], *, model: Optional[str] = None,
+                              profile: Optional[ModelProfile] = None,
+                              image_system: bool = True,
+                              image_history: bool = True) -> Tuple[Dict[str, Any], int]:
+    """Compress an OpenAI Responses API body. Returns (new_body, tokens_saved).
+
+    `instructions` (the system prompt) stays text. A string `input` is the active turn and is
+    never imaged. A list `input` has its historical message items imaged (input_image/
+    input_text parts), never the final item, and never a system/developer-role item.
+    `image_system` is accepted for signature parity but is a no-op (instructions stay text).
+    `profile` overrides model-based calibration lookup (used by the proxy and tests)."""
+    profile = profile or load_profile(str(model or body.get("model", "")))
+    new = dict(body)
+    inp = new.get("input")
+    if not isinstance(inp, list) or not inp or not image_history:
+        return new, 0  # a bare string input is the active turn — nothing to compress
+
+    saved = 0
+    last = len(inp) - 1
+    out = []
+    for i, item in enumerate(inp):
+        if i == last or not isinstance(item, dict) or "content" not in item:
+            out.append(item)
+            continue
+        if item.get("role") in ("system", "developer"):
+            out.append(item)  # system content is text-only
+            continue
+        nc, s = _rewrite_responses_content(item.get("content"), profile,
+                                           hint=BlockHint(role="read_only"))
+        if s:
+            ni = dict(item)
+            ni["content"] = nc
+            out.append(ni)
+            saved += s
+        else:
+            out.append(item)
+    new["input"] = out
+    return new, saved
+
+
 # --- Gemini whole-request compression ---------------------------------------
 #
 # Same Pattern A in Gemini's generateContent shape: systemInstruction.parts + contents[].parts.
