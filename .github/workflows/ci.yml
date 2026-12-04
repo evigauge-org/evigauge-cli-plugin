@@ -38,21 +38,43 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Manifests are valid JSON
+      - name: Install test deps
+        run: pip install pytest
+
+      # The generator is the only writer of dist/. If a committed dist/ differs from a
+      # fresh build of src/, someone hand-edited generated output or forgot to rebuild.
+      - name: dist/ matches a fresh build (drift gate)
+        run: python build/build.py --check
+
+      # Generator, neutralization, hook, and per-target build tests.
+      - name: Test suite
+        run: python -m pytest tests/ -q
+
+      - name: Every harness manifest is valid JSON
         run: |
-          for f in .claude-plugin/plugin.json .claude-plugin/marketplace.json .mcp.json hooks/hooks.json; do
+          for f in \
+            dist/claude/.claude-plugin/plugin.json \
+            dist/claude/.mcp.json \
+            dist/claude/hooks/hooks.json \
+            dist/codex/.codex-plugin/plugin.json \
+            dist/codex/.mcp.json \
+            dist/codex/hooks/hooks.json \
+            dist/codex/.agents/plugins/marketplace.json \
+            dist/antigravity/plugin.json \
+            dist/antigravity/mcp_config.json \
+            dist/antigravity/hooks.json ; do
             python -c "import json,sys; json.load(open(sys.argv[1]))" "$f" && echo "ok $f"
           done
 
-      - name: Hook scripts and Python templates parse
+      - name: Hook wrappers and Python templates parse
         run: |
-          for f in hooks/*.sh; do bash -n "$f" && echo "ok $f"; done
-          find skills -name '*.py' -print0 | xargs -0 python -m py_compile && echo "templates ok"
+          for f in src/hooks/*.sh; do bash -n "$f" && echo "ok $f"; done
+          python -m py_compile src/hooks/*.py && echo "hook wrappers ok"
+          find src/skills -name '*.py' -print0 | xargs -0 python -m py_compile && echo "templates ok"
 
       # vendor/ must be an exact copy of pxcore + pxcore_mcp from the SDK
       # release named in vendor/SDK_VERSION (evigauge-org/evigauge-python-sdk,
-      # PyPI evigauge-trace). To update: bump SDK_VERSION and copy both packages
-      # from that release.
+      # PyPI evigauge-trace). To update: bump SDK_VERSION, re-vendor, rebuild dist/.
       - name: Bundled pxcore matches the pinned SDK release
         run: |
           v=$(cat vendor/SDK_VERSION)
@@ -62,7 +84,7 @@ jobs:
           diff -r --exclude=__pycache__ vendor/pxcore_mcp /tmp/sdk/x/pxcore_mcp
           echo "vendor matches evigauge-trace $v"
 
-      # Start the MCP server exactly as .mcp.json does and list its tools.
+      # Start the MCP server exactly as the configs do and list its tools.
       - name: MCP server starts and lists its tools
         env:
           PYTHONPATH: vendor
