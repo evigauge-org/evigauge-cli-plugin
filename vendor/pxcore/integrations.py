@@ -47,6 +47,20 @@ def to_openai(text: str, profile: ModelProfile, *,
     return [{"type": "text", "text": text}]
 
 
+def to_gemini(text: str, profile: ModelProfile, *,
+              hint: Optional[BlockHint] = None) -> List[Dict[str, Any]]:
+    """One block -> Gemini parts (inlineData base64 PNG, or text)."""
+    d = pxcore.decide(text, profile, hint=hint)
+    if isinstance(d, ImageWithFactsheet):
+        parts: List[Dict[str, Any]] = [{"inlineData": {
+            "mimeType": "image/png",
+            "data": base64.b64encode(d.png).decode("ascii")}}]
+        if d.factsheet:
+            parts.append({"text": d.factsheet})
+        return parts
+    return [{"text": text}]
+
+
 # --- whole-request compression (Pattern A / the proxy) ----------------------
 #
 # Walks an Anthropic /v1/messages body and images eligible reference bulk: the system prompt +
@@ -142,11 +156,13 @@ def _rewrite_content_list(content: Any, profile: ModelProfile) -> Tuple[Any, int
 
 
 def compress_anthropic(body: Dict[str, Any], *, model: Optional[str] = None,
+                       profile: Optional[ModelProfile] = None,
                        image_system: bool = True,
                        image_history: bool = True) -> Tuple[Dict[str, Any], int]:
     """Compress a full Anthropic /v1/messages body. Returns (new_body, tokens_saved).
-    Pattern A as a pure library call — no proxy server, no network."""
-    profile = load_profile(str(model or body.get("model", "")))
+    Pattern A as a pure library call — no proxy server, no network.
+    `profile` overrides model-based calibration lookup (used by the proxy and tests)."""
+    profile = profile or load_profile(str(model or body.get("model", "")))
     new = dict(body)
     saved = 0
 
@@ -168,5 +184,167 @@ def compress_anthropic(body: Dict[str, Any], *, model: Optional[str] = None,
             out_msgs.append(nm)
             saved += s
         new["messages"] = out_msgs
+
+    return new, saved
+
+
+# --- OpenAI whole-request compression ---------------------------------------
+#
+# Same Pattern A as compress_anthropic, in OpenAI's chat/completions shape. OpenAI has no
+# per-block cache_control; prompt caching is automatic on a stable prefix, so the rule is the
+# same: a block that does not image is left byte-identical (string stays a string), and imaging
+# is deterministic, so the cached prefix is preserved.
+
+def _rewrite_openai_text(text: str, profile: ModelProfile, *,
+                         hint: Optional[BlockHint]) -> Tuple[Optional[List[Dict[str, Any]]], int]:
+    """Text -> OpenAI content parts if any page images, else (None, 0) meaning 'keep original'."""
+    pages = paginate(text, profile.geometry)
+    out: List[Dict[str, Any]] = []
+    saved = 0
+    imaged = False
+    for pg in pages:
+        d = pxcore.decide(pg, profile, hint=hint)
+        if isinstance(d, ImageWithFactsheet):
+            imaged = True
+            uri = "data:image/png;base64," + base64.b64encode(d.png).decode("ascii")
+            out.append({"type": "image_url", "image_url": {"url": uri}})
+            if d.factsheet:
+                out.append({"type": "text", "text": d.factsheet})
+            saved += d.saved_tokens
+        else:
+            out.append({"type": "text", "text": pg})
+    if not imaged:
+        return None, 0
+    return out, saved
+
+
+def _rewrite_openai_content(content: Any, profile: ModelProfile, *,
+                            hint: Optional[BlockHint]) -> Tuple[Any, int]:
+    if isinstance(content, str):
+        parts, s = _rewrite_openai_text(content, profile, hint=hint)
+        return (parts if s else content), s
+    if isinstance(content, list):
+        out, saved = [], 0
+        for part in content:
+            if isinstance(part, dict) and part.get("type") == "text" and part.get("text"):
+                parts, s = _rewrite_openai_text(part["text"], profile, hint=hint)
+                if s:
+                    out.extend(parts)
+                    saved += s
+                else:
+                    out.append(part)
+            else:
+                out.append(part)
+        return out, saved
+    return content, 0
+
+
+def compress_openai(body: Dict[str, Any], *, model: Optional[str] = None,
+                    profile: Optional[ModelProfile] = None,
+                    image_system: bool = True,
+                    image_history: bool = True) -> Tuple[Dict[str, Any], int]:
+    """Compress a full OpenAI chat/completions body. Returns (new_body, tokens_saved).
+
+    Images the system-role message(s) and the historical turns; never the final (active) turn.
+    `profile` overrides model-based calibration lookup (used by the proxy and tests)."""
+    profile = profile or load_profile(str(model or body.get("model", "")))
+    new = dict(body)
+    messages = new.get("messages")
+    if not isinstance(messages, list) or not messages:
+        return new, 0
+
+    saved = 0
+    last = len(messages) - 1
+    out_msgs = []
+    for i, msg in enumerate(messages):
+        if i == last or not isinstance(msg, dict):
+            out_msgs.append(msg)
+            continue
+        is_system = msg.get("role") == "system"
+        if (is_system and not image_system) or (not is_system and not image_history):
+            out_msgs.append(msg)
+            continue
+        hint = None if is_system else BlockHint(role="read_only")
+        nc, s = _rewrite_openai_content(msg.get("content"), profile, hint=hint)
+        if s:
+            nm = dict(msg)
+            nm["content"] = nc
+            out_msgs.append(nm)
+            saved += s
+        else:
+            out_msgs.append(msg)
+    new["messages"] = out_msgs
+    return new, saved
+
+
+# --- Gemini whole-request compression ---------------------------------------
+#
+# Same Pattern A in Gemini's generateContent shape: systemInstruction.parts + contents[].parts.
+# Gemini context caching keys on a stable prefix, so a block that does not image is left
+# byte-identical ({"text": ...} stays), and imaging is deterministic.
+
+def _rewrite_gemini_parts(parts: Any, profile: ModelProfile, *,
+                          hint: Optional[BlockHint]) -> Tuple[Any, int]:
+    if not isinstance(parts, list):
+        return parts, 0
+    out, saved = [], 0
+    for part in parts:
+        if isinstance(part, dict) and isinstance(part.get("text"), str) and part["text"]:
+            new_parts, s = _rewrite_openai_text(part["text"], profile, hint=hint)
+            if s:
+                for np in new_parts:
+                    if np.get("type") == "image_url":
+                        b64 = np["image_url"]["url"].split(",", 1)[1]
+                        out.append({"inlineData": {"mimeType": "image/png", "data": b64}})
+                    else:
+                        out.append({"text": np["text"]})
+                saved += s
+            else:
+                out.append(part)
+        else:
+            out.append(part)
+    return out, saved
+
+
+def compress_gemini(body: Dict[str, Any], *, model: Optional[str] = None,
+                    profile: Optional[ModelProfile] = None,
+                    image_system: bool = True,
+                    image_history: bool = True) -> Tuple[Dict[str, Any], int]:
+    """Compress a full Gemini generateContent body. Returns (new_body, tokens_saved).
+
+    Images systemInstruction and the historical contents; never the final (active) turn.
+    `profile` overrides model-based calibration lookup (used by the proxy and tests)."""
+    profile = profile or load_profile(str(model or body.get("model", "")))
+    new = dict(body)
+    saved = 0
+
+    si = new.get("systemInstruction") or new.get("system_instruction")
+    if image_system and isinstance(si, dict) and isinstance(si.get("parts"), list):
+        new_parts, s = _rewrite_gemini_parts(si["parts"], profile, hint=None)
+        if s:
+            key = "systemInstruction" if "systemInstruction" in new else "system_instruction"
+            nsi = dict(si)
+            nsi["parts"] = new_parts
+            new[key] = nsi
+            saved += s
+
+    contents = new.get("contents")
+    if image_history and isinstance(contents, list) and contents:
+        last = len(contents) - 1
+        out = []
+        for i, c in enumerate(contents):
+            if i == last or not isinstance(c, dict):
+                out.append(c)
+                continue
+            np, s = _rewrite_gemini_parts(c.get("parts"), profile,
+                                          hint=BlockHint(role="read_only"))
+            if s:
+                nc = dict(c)
+                nc["parts"] = np
+                out.append(nc)
+                saved += s
+            else:
+                out.append(c)
+        new["contents"] = out
 
     return new, saved
