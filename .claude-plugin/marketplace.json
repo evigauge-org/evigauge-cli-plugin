@@ -1,0 +1,19 @@
+{
+  "name": "evigauge",
+  "owner": {
+    "name": "Evigauge"
+  },
+  "description": "Evigauge developer tools for agentic coding CLIs.",
+  "plugins": [
+    {
+      "name": "evigauge",
+      "source": "./dist/claude",
+      "displayName": "Evigauge",
+      "description": "Instrument any project for Evigauge observability, calibrate pxcore token compression, audit for leaks, and keep a reasoning-aware dev-log.",
+      "category": "observability",
+      "tags": ["observability", "opentelemetry", "otlp", "tracing", "llm", "agents"],
+      "homepage": "https://evigauge.ai",
+      "license": "LicenseRef-Evigauge-Proprietary"
+    }
+  ]
+}
