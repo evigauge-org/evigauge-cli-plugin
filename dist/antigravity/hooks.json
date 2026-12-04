@@ -1,0 +1,11 @@
+{
+  "evigauge-devlog": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "python3 \"${PLUGIN_ROOT}/hooks/antigravity.py\"",
+        "timeout": 15
+      }
+    ]
+  }
+}

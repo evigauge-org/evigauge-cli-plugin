@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "pxcore": {
+      "command": "python3",
+      "args": [
+        "-m",
+        "pxcore_mcp"
+      ],
+      "env": {
+        "PYTHONPATH": "${PLUGIN_ROOT}/vendor",
+        "PXCORE_MODEL": "claude-fable-5"
+      }
+    }
+  }
+}
