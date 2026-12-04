@@ -56,7 +56,7 @@ def render_skill(md: str, target: str, skill_name: str) -> str:
             out_lines.append(f"name: {skill_name}")
             seen_name = True
         elif key in allowed:
-            out_lines.append(line)
+            out_lines.append(neutralize_body(line, target))  # neutralize kept values too
     if not seen_name:
         out_lines.insert(0, f"name: {skill_name}")
     new_fm = "\n".join(out_lines)

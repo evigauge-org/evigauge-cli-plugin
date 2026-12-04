@@ -1,0 +1,3 @@
+interface:
+  display_name: "Evigauge Compress"
+  short_description: "Set up and use pxcore token compression in Codex — render bulky, dense, reference tool-output as images the model reads "

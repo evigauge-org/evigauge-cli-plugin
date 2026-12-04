@@ -1,0 +1,3 @@
+interface:
+  display_name: "Evigauge Instrument"
+  short_description: "Instrument this project for Evigauge observability"

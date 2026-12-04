@@ -1,0 +1,3 @@
+interface:
+  display_name: "Evigauge Secure"
+  short_description: "Audit this project's system instructions for prompt-injection susceptibility and, only with the user's explicit go-ahead"

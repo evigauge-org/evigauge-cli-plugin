@@ -5,24 +5,43 @@ import json
 import os
 import shutil
 
-from neutralize import render_skill
+from neutralize import neutralize_body, render_skill
 
 _IGNORE = shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo", ".DS_Store")
 
 
+def _read_text(path: str):
+    try:
+        with open(path, encoding="utf-8") as fh:
+            return fh.read()
+    except (UnicodeDecodeError, ValueError):
+        return None
+
+
 def copy_skill(skill: dict, dest_dir: str, target: str, skill_name: str) -> None:
-    """Copy a skill's bundled files verbatim and write its rendered SKILL.md."""
+    """Copy a skill's bundled files (text templates neutralized per target) and write its
+    rendered SKILL.md. For the Claude target neutralization is identity, so files are
+    byte-preserved."""
     os.makedirs(dest_dir, exist_ok=True)
-    for entry in sorted(os.listdir(skill["path"])):
-        if entry == "SKILL.md":
-            continue
-        src = os.path.join(skill["path"], entry)
-        dst = os.path.join(dest_dir, entry)
-        if os.path.isdir(src):
-            shutil.copytree(src, dst, ignore=_IGNORE)
-        elif entry not in (".DS_Store",):
-            shutil.copy2(src, dst)
-    md = open(os.path.join(skill["path"], "SKILL.md"), encoding="utf-8").read()
+    for base, dirs, files in os.walk(skill["path"]):
+        dirs[:] = [d for d in dirs if d != "__pycache__"]
+        rel = os.path.relpath(base, skill["path"])
+        outdir = dest_dir if rel == "." else os.path.join(dest_dir, rel)
+        os.makedirs(outdir, exist_ok=True)
+        for f in sorted(files):
+            if (rel == "." and f == "SKILL.md") or f == ".DS_Store" or f.endswith((".pyc", ".pyo")):
+                continue
+            src = os.path.join(base, f)
+            dst = os.path.join(outdir, f)
+            text = _read_text(src)
+            if text is None:
+                shutil.copy2(src, dst)
+                continue
+            with open(dst, "w", encoding="utf-8") as fh:
+                fh.write(neutralize_body(text, target))
+            if os.access(src, os.X_OK):  # preserve exec bit (e.g. post-commit)
+                os.chmod(dst, 0o755)
+    md = _read_text(os.path.join(skill["path"], "SKILL.md"))
     with open(os.path.join(dest_dir, "SKILL.md"), "w", encoding="utf-8") as fh:
         fh.write(render_skill(md, target, skill_name))
 
