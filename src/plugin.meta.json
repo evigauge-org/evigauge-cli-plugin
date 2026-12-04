@@ -1,0 +1,9 @@
+{
+  "name": "evigauge",
+  "displayName": "Evigauge",
+  "description": "Evigauge developer tooling: instrument any project for observability, audit system instructions for prompt-injection, a local agent-queryable dev-log, and pxcore token compression.",
+  "version": "0.6.0",
+  "author": { "name": "Evigauge", "url": "https://evigauge.ai" },
+  "homepage": "https://evigauge.ai",
+  "license": "LicenseRef-Evigauge-Proprietary"
+}

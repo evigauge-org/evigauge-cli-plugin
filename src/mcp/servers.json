@@ -1,0 +1,12 @@
+{
+  "servers": [
+    {
+      "name": "pxcore",
+      "command": "python3",
+      "module": "pxcore_mcp",
+      "shim": "bin/pxcore-mcp",
+      "vendor": "vendor",
+      "env": { "PXCORE_MODEL": "claude-fable-5" }
+    }
+  ]
+}
