@@ -51,7 +51,7 @@ environment the running agent *is* that model, so it can calibrate itself:
 Run it from the bundled package:
 
 ```bash
-PYTHONPATH="${CODEX_PLUGIN_ROOT}/vendor" python -c "from pxcore.calibration import battery; print('probes:', len(battery.build_probes(battery._GEOMETRIES[0])))"
+PYTHONPATH="$(bin/pxcore-mcp --print-pythonpath)" python -c "from pxcore.calibration import battery; print('probes:', len(battery.build_probes(battery._GEOMETRIES[0])))"
 ```
 
 The adapter/skill supplies the model's answers; the core defines probes and scores them. A

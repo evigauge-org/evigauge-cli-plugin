@@ -67,3 +67,12 @@ def test_no_claude_tokens_in_codex():
                 assert "Claude Code" not in txt, os.path.join(base, f)
                 assert "/evigauge:" not in txt, os.path.join(base, f)
                 assert "${CLAUDE_PLUGIN_ROOT}" not in txt, os.path.join(base, f)
+
+
+def test_codex_calibration_uses_shim_not_plugin_root_var():
+    _build()
+    body = open(os.path.join(CODEX, ".agents", "skills", "evigauge-compress", "SKILL.md")).read()
+    # Codex has NO plugin-root variable (real or invented) — must not emit ${*_PLUGIN_ROOT}.
+    assert "PLUGIN_ROOT" not in body
+    # The self-locating shim prints its own vendor path instead.
+    assert "--print-pythonpath" in body

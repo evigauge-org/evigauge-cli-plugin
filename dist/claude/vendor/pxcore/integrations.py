@@ -245,7 +245,10 @@ def compress_openai(body: Dict[str, Any], *, model: Optional[str] = None,
                     image_history: bool = True) -> Tuple[Dict[str, Any], int]:
     """Compress a full OpenAI chat/completions body. Returns (new_body, tokens_saved).
 
-    Images the system-role message(s) and the historical turns; never the final (active) turn.
+    Images the historical turns; never the final (active) turn, and NEVER a system/developer
+    message — the OpenAI Chat Completions API only accepts image_url content parts in user
+    messages, so imaging a system message yields a 400. `image_system` is accepted for
+    signature parity with the other compressors but is a no-op here (system stays text).
     `profile` overrides model-based calibration lookup (used by the proxy and tests)."""
     profile = profile or load_profile(str(model or body.get("model", "")))
     new = dict(body)
@@ -260,12 +263,13 @@ def compress_openai(body: Dict[str, Any], *, model: Optional[str] = None,
         if i == last or not isinstance(msg, dict):
             out_msgs.append(msg)
             continue
-        is_system = msg.get("role") == "system"
-        if (is_system and not image_system) or (not is_system and not image_history):
+        role = msg.get("role")
+        # System/developer content is text-only on OpenAI; never image it. Only image history.
+        if role in ("system", "developer") or not image_history:
             out_msgs.append(msg)
             continue
-        hint = None if is_system else BlockHint(role="read_only")
-        nc, s = _rewrite_openai_content(msg.get("content"), profile, hint=hint)
+        nc, s = _rewrite_openai_content(msg.get("content"), profile,
+                                        hint=BlockHint(role="read_only"))
         if s:
             nm = dict(msg)
             nm["content"] = nc
@@ -312,21 +316,14 @@ def compress_gemini(body: Dict[str, Any], *, model: Optional[str] = None,
                     image_history: bool = True) -> Tuple[Dict[str, Any], int]:
     """Compress a full Gemini generateContent body. Returns (new_body, tokens_saved).
 
-    Images systemInstruction and the historical contents; never the final (active) turn.
-    `profile` overrides model-based calibration lookup (used by the proxy and tests)."""
+    Images the historical contents; never the final (active) turn, and NEVER the
+    systemInstruction — Gemini's systemInstruction accepts text parts only, so an inlineData
+    (image) part there is rejected or silently dropped. `image_system` is accepted for
+    signature parity with the other compressors but is a no-op here (systemInstruction stays
+    text). `profile` overrides model-based calibration lookup (used by the proxy and tests)."""
     profile = profile or load_profile(str(model or body.get("model", "")))
     new = dict(body)
     saved = 0
-
-    si = new.get("systemInstruction") or new.get("system_instruction")
-    if image_system and isinstance(si, dict) and isinstance(si.get("parts"), list):
-        new_parts, s = _rewrite_gemini_parts(si["parts"], profile, hint=None)
-        if s:
-            key = "systemInstruction" if "systemInstruction" in new else "system_instruction"
-            nsi = dict(si)
-            nsi["parts"] = new_parts
-            new[key] = nsi
-            saved += s
 
     contents = new.get("contents")
     if image_history and isinstance(contents, list) and contents:

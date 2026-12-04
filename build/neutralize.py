@@ -10,9 +10,12 @@ import re
 from typing import Dict
 
 _AGENT_NAME = {"claude": "Claude Code", "codex": "Codex", "antigravity": "Antigravity"}
+# Codex has NO plugin-root variable and no ${...} interpolation, so there is no var to
+# substitute — a bare ${CLAUDE_PLUGIN_ROOT}/vendor is special-cased to the self-locating
+# shim below, and any stray reference falls back to a plugin-root-relative path.
 _PLUGIN_ROOT = {
     "claude": "${CLAUDE_PLUGIN_ROOT}",
-    "codex": "${CODEX_PLUGIN_ROOT}",
+    "codex": ".",
     "antigravity": "${PLUGIN_ROOT}",
 }
 _INVOKE = {
@@ -27,6 +30,9 @@ _MINIMAL_FM_KEYS = ("name", "description")
 def neutralize_body(md: str, target: str) -> str:
     """Rewrite harness-specific tokens in a skill body for the target harness."""
     md = re.sub(r"/evigauge:([a-z][a-z0-9-]*)", lambda m: _INVOKE[target](m.group(1)), md)
+    if target == "codex":
+        # No plugin-root var on Codex: the bundled shim self-locates and prints its vendor dir.
+        md = md.replace('"${CLAUDE_PLUGIN_ROOT}/vendor"', '"$(bin/pxcore-mcp --print-pythonpath)"')
     md = md.replace("${CLAUDE_PLUGIN_ROOT}", _PLUGIN_ROOT[target])
     if target != "claude":
         md = md.replace("Claude Code", _AGENT_NAME[target])
