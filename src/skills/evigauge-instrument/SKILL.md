@@ -143,8 +143,11 @@ OpenAI-compatible client: change the base URL to `https://gateway.evigauge.ai/v1
 set `api_key` to the **Evigauge** key (`evg_live_…`), and forward the provider key
 BYOK via `x-provider-key` (or connect it in the dashboard). It captures the call
 in the background — no SDK, no `evigauge.*` attributes. See `routes.md` Route 3 and
-`templates/gateway_openai_client.py`. Prefer it when the user says "reduce the SDK
-dependency" or "just trace my existing OpenAI/LangChain/LiteLLM calls".
+the ready templates: `templates/gateway_openai_client.py` (Python) and
+`templates/gateway_openai_client.ts` (JS/TS — `openai` npm SDK, with a Vercel AI SDK
+snippet). Prefer it when the user says "reduce the SDK dependency" or "just trace my
+existing OpenAI/LangChain/LiteLLM calls" — and it's the simplest on-ramp for a
+JS/TS/Next.js app, since there is no `@evigauge/trace` npm package.
 
 **Scope — set expectations.** The Gateway is a proxy: it sees only the LLM
 request/response and writes **one span per call**. It gives you cost, tokens,
@@ -366,6 +369,35 @@ fleet, operations) with estimated monthly savings, and fills the dashboard plus
 the operational-ontology view. It needs the developer logged in and some traces
 already flowing — which the instrumentation above provides. Surface it as the
 natural next step once instrumentation is verified; don't run it for them.
+
+**Running the CLI from a non-Python (JS/TS/Next.js) project.** The `evigauge` CLI
+ships in the Python package `evigauge-trace`, but **none of its commands are
+Python-project-specific** — `login`/`whoami`/`switch`/`logout` (browser device-flow
+auth), `onboard`, `live`, `shipcheck`, `audit` (scans `.ts/.tsx/.js/.jsx/.mjs` +
+`package.json` + MCP configs, skips `node_modules`/`.next`), and `import` all work
+on a JS/TS codebase. The only requirement is Python on the machine. For a dev who
+isn't in a Python project, don't tell them to `pip install` into their app — give
+them an **isolated** path so nothing touches their project:
+
+```bash
+# Zero install — ephemeral, nothing added to the project or global Python:
+uvx --from evigauge-trace evigauge login
+uvx --from evigauge-trace evigauge audit --map agentmap.html
+# (for shipcheck's YAML extra: uvx --from "evigauge-trace[shipcheck]" evigauge shipcheck)
+
+# Or install once as an isolated global tool, then just `evigauge <cmd>`:
+pipx install evigauge-trace     # (pipx install "evigauge-trace[shipcheck]" for shipcheck)
+evigauge login && evigauge audit
+```
+
+The same package also ships the pxcore CLIs — `pxcore-mcp` (MCP server; `--http` is
+built for **Next.js / serverless** callers) and `pxcore-proxy` (in-path compression
+proxy you point any LLM client's base URL at). Both run the same isolated way, e.g.
+`uvx --from evigauge-trace pxcore-mcp --http`. (For *in-app library* compression in
+JS/TS, there's also the native npm port `@evigauge_ai/pxcore` — no Python needed.)
+
+Once installed either way, **every** command below works identically regardless of
+the app's language.
 
 **The `evigauge` CLI (ships in `evigauge-trace`) — mention the relevant ones:**
 

@@ -152,6 +152,24 @@ client = OpenAI(
 client.chat.completions.create(model="gpt-4o", messages=[...])   # traced, unchanged
 ```
 
+```typescript
+// templates/gateway_openai_client.ts — JS/TS, the whole integration (server-side only)
+import OpenAI from "openai";
+const client = new OpenAI({
+  baseURL: "https://gateway.evigauge.ai/v1",
+  apiKey: process.env.EVIGAUGE_API_KEY,          // your EVIGAUGE key (tenancy)
+  defaultHeaders: {
+    "x-evigauge-project-id": "checkout-bot",
+    "x-evigauge-app": "checkout-bot",            // one app per project
+    "x-provider-key": process.env.OPENAI_API_KEY!, // your OpenAI key (or connect in dashboard)
+  },
+});
+await client.chat.completions.create({ model: "gpt-4o", messages: [] }); // traced, unchanged
+// Vercel AI SDK: pass the same baseURL + headers to createOpenAI({...}).
+```
+
+- **Python:** `templates/gateway_openai_client.py`. **JS/TS:** `templates/gateway_openai_client.ts`.
+
 Streaming is teed (no added latency). The Gateway path captures the LLM call
 automatically; it does not need the `evigauge.*` enrichment attributes (those are
 for the SDK/OTLP/direct routes). Pick this route when the user wants tracing
