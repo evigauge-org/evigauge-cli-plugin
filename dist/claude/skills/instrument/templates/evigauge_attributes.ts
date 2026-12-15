@@ -64,6 +64,33 @@ export function setEvigaugeSources(span: Span, src: EvigaugeSources): void {
   }));
 }
 
+export interface EvigaugeSourceMeta {
+  // Keyed by the EXACT id used in evigauge.sources (consulted/used/dropped).
+  // Lets the source ledger show a real document name + citation instead of an
+  // opaque chunk id. Opt-in: omit it and the ledger shows the id as before.
+  [id: string]: { name?: string; citation?: string; kind?: string };
+}
+
+/**
+ * evigauge.source_meta as a JSON STRING, keyed by the SAME ids as
+ * evigauge.sources. Each entry's name/citation/kind are optional; empty entries
+ * and an empty map emit no attribute (same falsy -> no-attr rule as the others).
+ * FLAT key — a dotted evigauge.source_meta.* would dead-letter the span.
+ */
+export function setEvigaugeSourceMeta(span: Span, meta: EvigaugeSourceMeta): void {
+  const clean: Record<string, Record<string, string>> = {};
+  for (const [id, m] of Object.entries(meta ?? {})) {
+    const entry: Record<string, string> = {};
+    if (m?.name) entry.name = m.name;          // real document filename / title
+    if (m?.citation) entry.citation = m.citation; // the retrieved snippet / passage
+    if (m?.kind) entry.kind = m.kind;          // optional: "pdf" | "md" | "help_doc" | ...
+    if (id && Object.keys(entry).length) clean[id] = entry;
+  }
+  if (Object.keys(clean).length) {
+    span.setAttribute("evigauge.source_meta", JSON.stringify(clean));
+  }
+}
+
 export interface EvigaugeDecision {
   selected?: string;
   rulesFired?: string[];

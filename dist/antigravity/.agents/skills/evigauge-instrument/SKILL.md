@@ -96,6 +96,7 @@ Any other `evigauge.*` key dead-letters the span. Allowed keys:
 | `evigauge.query_text` | string | see RULE 3 |
 | `evigauge.outcome_text` | string | see RULE 3 |
 | `evigauge.sources` | JSON string | keys: `consulted, used, dropped` (string[]), `scores` ({id:0..1}) |
+| `evigauge.source_meta` | JSON string | optional, opt-in: `{id: {name?, citation?, kind?}}` keyed by the SAME ids as `evigauge.sources` — real document name + citation for the source ledger (helper: `setEvigaugeSourceMeta`) |
 | `evigauge.decision` | JSON string | keys: `rules_fired` (string[]), `scores`, `selected`, `alternatives` |
 | `evigauge.reliability_inputs` | JSON string | opaque object for the server scorer |
 | `evigauge.plan` | JSON string | opaque structured plan |
