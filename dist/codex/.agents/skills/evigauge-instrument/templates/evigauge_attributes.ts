@@ -47,6 +47,11 @@ export function setEvigaugeEndUser(span: Span, endUser: string): void {
   if (endUser) span.setAttribute("evigauge.end_user", endUser);
 }
 
+/** evigauge.conversation_id — groups a chat's traces into one thread on the dashboard. */
+export function setEvigaugeConversation(span: Span, conversationId: string): void {
+  if (conversationId) span.setAttribute("evigauge.conversation_id", conversationId);
+}
+
 export interface EvigaugeSources {
   consulted?: string[];   // string ids/URLs, NOT objects
   used?: string[];        // subset actually cited → drives source_authority
