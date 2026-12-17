@@ -65,9 +65,10 @@ stop here.
 
 ## RULE 2 — the taxonomy you classify against
 
-The CLI ships a versioned taxonomy; read it, do not recall it from memory:
-`evigauge analyze taxonomy` (lists failure modes with their framework mappings).
-Core families:
+You (the developer's own agent) classify the pulled rollouts in the local store
+(`~/.evigauge/analyze`) against these framework categories by reasoning; this is not a
+CLI call. The only `evigauge analyze` subcommands are `pull`, `run-detectors`, `report`
+and `gate`. Core families:
 
 1. **Policy-alignment violation** — behavior its own system/org policy forbids.
 2. **Business-logic abuse** — legitimate functions (refunds, discounts, data access)
@@ -95,9 +96,11 @@ than hand-rolling it.
 1. **Disclose and confirm** (RULE 0 trust boundary). Wait for a yes.
 2. **Pull** rollouts into the local store (default `~/.evigauge/analyze/`):
    ```bash
-   evigauge analyze pull --project <slug> --since 7d            # production traces
-   evigauge analyze pull --eval-run <run_id>                    # eval rollouts + pass/fail outcome
+   evigauge analyze pull --source trace --project <slug> --from <ISO> --to <ISO>   # production traces
+   evigauge analyze pull --source eval_run --eval-run-id <run_id>                  # eval rollouts + pass/fail outcome
    ```
+   Optional: `--conversation <id>`, `--limit N`, `--store <dir>` (default
+   `~/.evigauge/analyze`).
    Take the selector from `$ARGUMENTS` if given, otherwise ask. Relay any preflight
    failure (capture_text off, text redacted, aged out, eval unavailable) verbatim.
 3. **Classify each rollout** (your reasoning). Read the rollouts from the local store.
@@ -118,6 +121,7 @@ than hand-rolling it.
    ```bash
    evigauge analyze run-detectors --detectors .evigauge/analyze/detectors
    ```
+   (optional `--policy <user-taxonomy.json|yaml>` layers the user's own policies.)
    Check coverage and false positives against your own labels; revise with the user's
    approval if a detector over- or under-fires.
 7. **Render the report** (local HTML plus JSON library, never uploaded):
@@ -128,9 +132,10 @@ than hand-rolling it.
    the files are.
 8. **Offer the CI gate.** If the user wants it enforced on every PR, propose:
    ```bash
-   evigauge analyze gate --fail-on high
+   evigauge analyze gate --min-severity high --markdown gate.md --json gate.json --evidence-out <local-file>
    ```
-   in their CI. It runs the repo-committed detectors with zero LLM and exits nonzero on
+   in their CI (`--markdown`/`--json` are shared-safe: verdict and categories only;
+   `--evidence-out` is local-only, never post it). It runs the repo-committed detectors with zero LLM and exits nonzero on
    any mode at or above the severity. Show the CI/policy change and wait for a yes
    before writing it; do not enable a failing gate unasked, since a gate that breaks the
    build the moment it appears gets deleted. Only the verdict and categories reach the
