@@ -149,6 +149,25 @@ that re-run with zero LLM.
 /evigauge:investigate report only           # analyze and report, write nothing to the repo
 ```
 
+## `/evigauge:cowork` — milestone orchestrator across your coding agents
+
+Runs a local loop on each milestone (manual, git or file-watch): audit the project,
+**your own agent** selects the tasks from a printed prompt, the work is routed and
+dispatched to Claude Code, Codex or Antigravity, and the append-only iteration log feeds
+each agent the items it missed so it rectifies them on the next cycle. It drives the
+`evigauge cowork` CLI (`init | run | status | daemon`).
+
+- **Zero internal LLM, zero evidence egress:** planning is your agent's; the engine and
+  daemon are local; the daemon is loopback-only and token-authed. Trace text does reach
+  the model provider behind your own agent (disclosed up front).
+- **Human-in-the-loop by default:** `--mode hitl` is the default; auto mode is an
+  explicit opt-in. Nothing is written into your repo until you say yes.
+
+```
+/evigauge:cowork                 # init if needed, then run a milestone cycle
+/evigauge:cowork status          # show the iteration count
+```
+
 ## pxcore token compression — bundled MCP tools
 
 The plugin bundles **pxcore** (pure stdlib, under `vendor/`) and registers an MCP server, so
@@ -232,7 +251,7 @@ generator is the only writer of `dist/`.
 evigauge-cli-plugin/
   src/                         # CANONICAL source — edit here
     plugin.meta.json           # name/version/author (shared by all manifests)
-    skills/evigauge-{instrument,secure,investigate,log,compress}/
+    skills/evigauge-{instrument,secure,investigate,cowork,log,compress}/
       SKILL.md                 # Claude-flavored source; neutralized per harness at build
       templates/ | routes.md   # bundled assets (instrument)
     mcp/servers.json           # pxcore MCP server spec

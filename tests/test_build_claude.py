@@ -16,7 +16,7 @@ def test_claude_dist_has_manifest_skills_mcp_hooks():
     assert r.returncode == 0, r.stderr
     d = os.path.join(ROOT, "dist", "claude")
     assert os.path.isfile(os.path.join(d, ".claude-plugin", "plugin.json"))
-    for s in ["compress", "instrument", "investigate", "log", "secure"]:
+    for s in ["compress", "cowork", "instrument", "investigate", "log", "secure"]:
         assert os.path.isfile(os.path.join(d, "skills", s, "SKILL.md")), s
     mcp = json.load(open(os.path.join(d, ".mcp.json")))
     assert "${CLAUDE_PLUGIN_ROOT}/vendor" in mcp["mcpServers"]["pxcore"]["env"]["PYTHONPATH"]

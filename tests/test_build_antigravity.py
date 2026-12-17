@@ -29,8 +29,8 @@ def test_skill_dirs_prefixed_minimal_frontmatter():
     _build()
     sdir = os.path.join(AGY, ".agents", "skills")
     names = sorted(os.listdir(sdir))
-    assert names == ["evigauge-compress", "evigauge-instrument", "evigauge-investigate",
-                     "evigauge-log", "evigauge-secure"]
+    assert names == ["evigauge-compress", "evigauge-cowork", "evigauge-instrument",
+                     "evigauge-investigate", "evigauge-log", "evigauge-secure"]
     for n in names:
         assert _frontmatter_keys(os.path.join(sdir, n, "SKILL.md")) == {"name", "description"}
 

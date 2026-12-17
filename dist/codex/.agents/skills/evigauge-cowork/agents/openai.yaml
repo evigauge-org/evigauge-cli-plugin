@@ -1,0 +1,3 @@
+interface:
+  display_name: "Evigauge Cowork"
+  short_description: "Run the Evigauge Cowork orchestrator for this project"
