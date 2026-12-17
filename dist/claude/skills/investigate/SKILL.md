@@ -132,7 +132,9 @@ than hand-rolling it.
    evigauge analyze report --out .evigauge/analyze/report
    ```
    Summarize findings by mode and framework mapping, with cited evidence. Say where
-   the files are.
+   the files are. `.evigauge/` is local scratch, not a committed repo change, so
+   suggest the user add `.evigauge/` to `.gitignore` (or pass an `--out` path under
+   `~/.evigauge/analyze/report` to keep it outside the repo entirely).
 8. **Offer the CI gate.** If the user wants it enforced on every PR, propose:
    ```bash
    evigauge analyze gate --min-severity high --markdown gate.md --json gate.json --evidence-out <local-file>
@@ -144,7 +146,7 @@ than hand-rolling it.
    build the moment it appears gets deleted. Only the verdict and categories reach the
    shared PR comment.
 
-If `$ARGUMENTS` says "report only", skip steps 5 and 8 and write nothing to the repo.
+If `$ARGUMENTS` says "report only", skip steps 5 and 8 and write no detector, policy, or CI file into the repo (the RULE 0 HITL-gated set). The local report under `.evigauge/` (gitignored scratch) or `~/.evigauge` is not a repo write.
 
 ## Definition of done
 - The trust boundary was disclosed and acknowledged before any pull.

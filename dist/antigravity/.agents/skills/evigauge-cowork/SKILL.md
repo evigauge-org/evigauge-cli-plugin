@@ -93,6 +93,10 @@ Honest limits:
    ```
    The CLI audits the project. In HITL it **prints a task-selection prompt** and
    returns status `awaiting_planner`.
+   `run` appends to the iteration log, and handoff tasksets are written, under the
+   local `.evigauge/cowork/` directory created at the already-confirmed `init` step,
+   so this is not an unannounced repo write. Recommend adding `.evigauge/` to
+   `.gitignore`. HITL-before-write still applies to config, goals, CI, and code.
 4. **Task selection — you do this.** Read the printed prompt and answer it yourself,
    citing exact finding ids. Save your reply to a local scratch file (not in the repo),
    show it to the user, and re-run with it:
