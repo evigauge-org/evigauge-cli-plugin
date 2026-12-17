@@ -1,0 +1,3 @@
+interface:
+  display_name: "Evigauge Investigate"
+  short_description: "Investigate this agent's security and policy failures from real rollouts"

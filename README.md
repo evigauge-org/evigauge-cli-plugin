@@ -127,6 +127,28 @@ Enforce it on every PR via the `audit.injection` policy block in `.evigauge/ship
 audit, it is **100% local and zero-egress** — the full report is an attacker's roadmap,
 so it never leaves your machine.
 
+## `/evigauge:investigate` — agent security and policy-failure analysis, under human review
+
+Finds how your agent actually misbehaves: policy violations, business-logic abuse,
+privilege escalation and tool misuse, from your **eval rollouts and production traces**.
+`/evigauge:investigate` pulls them from your own tenant with `evigauge analyze`, has
+**your own agent** classify each rollout against a taxonomy mapped to NIST AI RMF / SP
+800-53, MITRE ATLAS, OWASP LLM Top 10 / ASVS, CIS Controls and your own policies,
+discovers recurring abuse patterns, and turns them into repo-committed Python detectors
+that re-run with zero LLM.
+
+- **Zero internal LLM, zero evidence egress:** reasoning is your agent's; the CLI is
+  deterministic and local; findings and the report stay on your machine. Trace text does
+  reach the model provider behind your own agent (disclosed up front). Needs
+  `capture_text` ON.
+- **Human-in-the-loop:** no detector, policy or CI file is written into your repo until
+  you say yes.
+
+```
+/evigauge:investigate                       # pull, classify, propose detectors, report
+/evigauge:investigate report only           # analyze and report, write nothing to the repo
+```
+
 ## pxcore token compression — bundled MCP tools
 
 The plugin bundles **pxcore** (pure stdlib, under `vendor/`) and registers an MCP server, so
@@ -210,7 +232,7 @@ generator is the only writer of `dist/`.
 evigauge-cli-plugin/
   src/                         # CANONICAL source — edit here
     plugin.meta.json           # name/version/author (shared by all manifests)
-    skills/evigauge-{instrument,secure,log,compress}/
+    skills/evigauge-{instrument,secure,investigate,log,compress}/
       SKILL.md                 # Claude-flavored source; neutralized per harness at build
       templates/ | routes.md   # bundled assets (instrument)
     mcp/servers.json           # pxcore MCP server spec

@@ -58,7 +58,7 @@ def test_every_dist_manifest_names_evigauge():
         assert pj["version"], target
 
 
-def test_every_dist_has_four_skills():
+def test_every_dist_has_five_skills():
     _build()
     skill_dirs = {
         "claude": os.path.join(DIST, "claude", "skills"),
@@ -66,4 +66,4 @@ def test_every_dist_has_four_skills():
         "antigravity": os.path.join(DIST, "antigravity", ".agents", "skills"),
     }
     for target, d in skill_dirs.items():
-        assert len(os.listdir(d)) == 4, (target, os.listdir(d))
+        assert len(os.listdir(d)) == 5, (target, os.listdir(d))

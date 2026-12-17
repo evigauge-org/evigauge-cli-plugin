@@ -24,7 +24,7 @@ def test_skill_dirs_prefixed_and_frontmatter_name_desc_only():
     _build()
     sdir = os.path.join(CODEX, ".agents", "skills")
     names = sorted(os.listdir(sdir))
-    assert names == ["evigauge-compress", "evigauge-instrument",
+    assert names == ["evigauge-compress", "evigauge-instrument", "evigauge-investigate",
                      "evigauge-log", "evigauge-secure"]
     for n in names:
         keys = _frontmatter_keys(os.path.join(sdir, n, "SKILL.md"))
