@@ -1,0 +1,11 @@
+THIRD-PARTY NOTICES
+
+AutoFA (Automated Failure Attribution / agent failure-mode taxonomy)
+  License: Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
+  Used in: the agent failure-mode family list carried by the `evigauge-investigate`
+  skill (src/skills/evigauge-investigate/SKILL.md and its generated copies under
+  dist/claude, dist/codex, dist/antigravity). Failure-mode concepts adapted from
+  AutoFA; framework control mappings authored by Evigauge against published NIST,
+  MITRE ATLAS, OWASP, CIS, CISA/NSA and SEI CERT identifiers.
+  Modifications: reorganized into the Evigauge mode schema and surfaced as skill
+  guidance. This notice satisfies Apache-2.0 section 4 attribution.
