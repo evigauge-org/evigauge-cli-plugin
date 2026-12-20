@@ -1,13 +1,13 @@
 ---
 name: evigauge-cowork
-description: Run the Evigauge Cowork orchestrator for this project. On each milestone (manual, git or file-watch trigger) it audits the repo, has YOUR agent pick the tasks from a printed prompt, routes them, and dispatches the work to Antigravity, Codex or Antigravity either automatically or with your approval, then reads the append-only iteration log so each agent rectifies the items it missed on the next cycle. Use when the user wants an ongoing security-and-quality loop across coding agents, wants to set up Cowork goals and mode, run a milestone cycle, check iteration status, or start the local control daemon.
+description: Run the Evigauge Cowork orchestrator for this project. On each milestone (manual, git or file-watch trigger) it audits the repo, has YOUR agent pick the tasks from a printed prompt, routes them, and dispatches the work to Claude Code, Codex or Antigravity either automatically or with your approval, then reads the append-only iteration log so each agent rectifies the items it missed on the next cycle. Use when the user wants an ongoing security-and-quality loop across coding agents, wants to set up Cowork goals and mode, run a milestone cycle, check iteration status, or start the local control daemon.
 ---
 
 # Evigauge Cowork — milestone audit, route, dispatch, rectify
 
 You are driving **this developer's own agent** (you) through the Cowork loop:
 **init/goals → trigger milestone → audit → task selection (you) → route → dispatch
-(auto or HITL) across Antigravity / Codex / Antigravity → read the iteration log, and each
+(auto or HITL) across Claude Code / Codex / Antigravity → read the iteration log, and each
 agent rectifies its own missed items on the next cycle.** Every deterministic step shells
 out to the local `evigauge cowork` CLI; the reasoning is yours. Default mode is
 human-in-the-loop, not autopilot.

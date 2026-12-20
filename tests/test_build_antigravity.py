@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import subprocess
 import sys
 
@@ -62,6 +63,7 @@ def test_no_claude_tokens_in_antigravity():
         for f in files:
             if f.endswith((".md", ".json", ".yaml", ".sh", ".py")):
                 txt = open(os.path.join(base, f), encoding="utf-8", errors="ignore").read()
-                assert "Claude Code" not in txt, os.path.join(base, f)
+                # The fixed dispatch-target triple names all three agents on purpose.
+                assert "Claude Code" not in re.sub(r"Claude Code(?=\s*[,/]\s*Codex)", "", txt), os.path.join(base, f)
                 assert "/evigauge:" not in txt, os.path.join(base, f)
                 assert "${CLAUDE_PLUGIN_ROOT}" not in txt, os.path.join(base, f)

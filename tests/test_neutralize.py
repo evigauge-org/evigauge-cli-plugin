@@ -35,3 +35,24 @@ def test_render_skill_claude_keeps_all_frontmatter_and_bare_name():
     out = render_skill(md, "claude", "compress")
     assert "name: compress" in out
     assert "argument-hint: y" in out
+
+
+import pytest
+
+
+@pytest.mark.parametrize("target", ["codex", "antigravity"])
+@pytest.mark.parametrize("phrase", [
+    "dispatches to Claude Code, Codex or Antigravity",
+    "dispatches to Claude Code / Codex / Antigravity",
+])
+def test_dispatch_triple_preserved(target, phrase):
+    out = neutralize_body(phrase, target)
+    assert out == phrase
+    for name in ("Claude Code", "Codex", "Antigravity"):
+        assert name in out
+
+
+def test_host_reference_still_rewritten_next_to_triple():
+    out = neutralize_body("Run this in Claude Code. Targets: Claude Code, Codex or Antigravity", "codex")
+    assert out.startswith("Run this in Codex.")
+    assert out.endswith("Claude Code, Codex or Antigravity")

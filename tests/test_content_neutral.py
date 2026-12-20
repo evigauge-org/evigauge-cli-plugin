@@ -3,6 +3,7 @@ still does (positive control — proves neutralization is targeted, not a blanke
 Also validates each dist's manifest. Consolidates the per-target leak checks into one gate."""
 import json
 import os
+import re
 import subprocess
 import sys
 
@@ -33,6 +34,8 @@ def test_non_claude_dists_have_no_claude_tokens():
     for target in ("codex", "antigravity"):
         for path in _text_files(target):
             txt = open(path, encoding="utf-8", errors="ignore").read()
+            # The fixed dispatch-target triple names all three agents on purpose.
+            txt = re.sub(r"Claude Code(?=\s*[,/]\s*Codex)", "", txt)
             for tok in CLAUDE_TOKENS:
                 assert tok not in txt, (target, path, tok)
 

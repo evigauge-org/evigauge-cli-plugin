@@ -35,7 +35,9 @@ def neutralize_body(md: str, target: str) -> str:
         md = md.replace('"${CLAUDE_PLUGIN_ROOT}/vendor"', '"$(bin/pxcore-mcp --print-pythonpath)"')
     md = md.replace("${CLAUDE_PLUGIN_ROOT}", _PLUGIN_ROOT[target])
     if target != "claude":
-        md = md.replace("Claude Code", _AGENT_NAME[target])
+        # Spare the fixed dispatch-target triple ("Claude Code, Codex or ..." / "Claude Code / Codex / ...");
+        # it names all three agents as a product fact, not the host harness.
+        md = re.sub(r"Claude Code(?!\s*[,/]\s*Codex)", _AGENT_NAME[target], md)
     return md
 
 
