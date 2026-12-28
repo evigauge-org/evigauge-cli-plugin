@@ -28,8 +28,9 @@ This:
 1. copies the skills into `./.agents/skills/` (set `AGENTS_DIR` to override),
 2. registers the **pxcore** MCP server with `codex mcp add pxcore` pointing at the bundled
    self-locating shim `dist/codex/bin/pxcore-mcp` by **absolute** path (Codex's
-   `config.toml` does no path interpolation, so the shim resolves its own `vendor/`), and
-3. installs the dev-log **Stop hook** into `~/.codex/`.
+   `config.toml` does no path interpolation, so the shim resolves its own `vendor/`),
+3. adds the **evigauge** MCP server (log in once with `codex mcp login evigauge`), and
+4. installs the dev-log **Stop hook** into `~/.codex/`.
 
 ### Why the `~/.codex` Stop hook
 

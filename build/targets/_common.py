@@ -73,6 +73,12 @@ def write_text(path: str, text: str, *, executable: bool = False) -> None:
         os.chmod(path, 0o755)
 
 
+def hosted_servers(src: dict, key: str = "url") -> dict:
+    """The MCP servers reached by address (nothing runs here). `key` is what the harness calls it."""
+    kind = {"type": "http"} if key == "url" else {}
+    return {s["name"]: {**kind, key: s["url"]} for s in src["mcp"]["servers"] if "url" in s}
+
+
 def copy_hook_files(src: dict, dist: str, target: str) -> str:
     """Copy the dev-log hook core + this target's Stop wrapper into dist/<t>/hooks/.
     Returns the wrapper filename for the emitter to reference in hooks.json."""

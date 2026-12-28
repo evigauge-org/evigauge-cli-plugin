@@ -51,6 +51,35 @@ same project is caught rather than silently mixed in.
 - **Writes** canonical env placeholders into `.env.example` (never real secrets).
 - **Verifies** one span lands with zero dead-letters.
 
+## Evigauge MCP: let your agent read Evigauge and fix the code
+
+Ask your agent: *"Check Evigauge and fix the top problems in this project."* It reads the errors, savings,
+optimization signals, traces and engine outputs from your dashboard, finds the code and makes the fix. No
+screenshots. The server is read only.
+
+The plugin already includes it. Log in once; your browser opens, you pick a workspace and approve:
+
+| Tool | Log in | Without the plugin, add it first |
+|---|---|---|
+| Claude Code | `/mcp`, pick **evigauge**, Authenticate | `claude mcp add --transport http evigauge https://mcp.evigauge.ai`, then `claude mcp login evigauge` |
+| Codex | `codex mcp login evigauge` | `codex mcp add evigauge --url https://mcp.evigauge.ai` |
+| Antigravity (not tested yet) | `/mcp`, pick **evigauge**, Authenticate | `agy mcp add --type http evigauge https://mcp.evigauge.ai` |
+| Agents on a server | No login: send an Evigauge API key | `https://mcp.evigauge.ai` with the header `x-evigauge-api-key` |
+
+The login acts as you, with your role and projects, and lasts 90 days.
+
+| Tool | What your agent gets |
+|---|---|
+| `get_findings` | What to fix, most urgent first, with evidence and how to fix it |
+| `search_traces`, `get_trace` | Runs, and one run step by step with errors and cost |
+| `get_trace_analysis` | Decomposition, decision trace, sources, reliability and savings for a run |
+| `get_fleet`, `get_usage`, `get_evals`, `get_prompts`, `get_policy_flags`, `list_projects` | What those dashboard pages show |
+
+**Text from your users.** Traces hold text typed by your app's users, and it could contain instructions aimed at your
+agent. Findings, search and traces leave it out unless the agent asks for it; engine outputs and policy flags quote it.
+Every answer is marked as data, not instructions. Review what your agent changes, and remember that what it reads goes
+to your agent's model provider.
+
 ## Ship Check — the PR gate that comes with it
 
 Once your prompts are traced, `evigauge shipcheck` (ships in `evigauge-trace`) checks a

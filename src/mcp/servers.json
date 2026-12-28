@@ -6,7 +6,13 @@
       "module": "pxcore_mcp",
       "shim": "bin/pxcore-mcp",
       "vendor": "vendor",
-      "env": { "PXCORE_MODEL": "claude-fable-5" }
+      "env": {
+        "PXCORE_MODEL": "claude-fable-5"
+      }
+    },
+    {
+      "name": "evigauge",
+      "url": "https://mcp.evigauge.ai"
     }
   ]
 }

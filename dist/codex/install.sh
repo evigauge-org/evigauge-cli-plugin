@@ -13,7 +13,11 @@ cp -R "$DIR/.agents/skills/." "$DEST/"
 codex mcp add pxcore --env PXCORE_MODEL=claude-fable-5 -- "$DIR/bin/pxcore-mcp" || \
   echo "note: 'codex mcp add' failed — add pxcore to ~/.codex/config.toml manually."
 
-# 3. Dev-log Stop hook for the CLI (plugin-bundled hooks may fire only in the desktop app).
+# 3. Evigauge MCP server: what your dashboard shows, for the agent. Then: codex mcp login evigauge
+codex mcp add evigauge --url https://mcp.evigauge.ai || \
+  echo "note: could not add evigauge. Run: codex mcp add evigauge --url https://mcp.evigauge.ai"
+
+# 4. Dev-log Stop hook for the CLI (plugin-bundled hooks may fire only in the desktop app).
 mkdir -p "$HOME/.codex"
 cp "$DIR/hooks/codex.py" "$HOME/.codex/evigauge-devlog.py"
 cp "$DIR/hooks/devlog_core.py" "$HOME/.codex/devlog_core.py"

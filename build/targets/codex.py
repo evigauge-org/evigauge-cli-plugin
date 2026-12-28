@@ -10,7 +10,7 @@ import os
 
 from neutralize import neutralize_body
 from targets._common import (copy_hook_files, copy_shim, copy_skill, copy_vendor,
-                             write_json, write_text)
+                             hosted_servers, write_json, write_text)
 
 _INSTALL_SH = """#!/usr/bin/env bash
 # Evigauge — Codex CLI install (non-plugin path). Run from anywhere.
@@ -27,7 +27,11 @@ cp -R "$DIR/.agents/skills/." "$DEST/"
 codex mcp add pxcore --env PXCORE_MODEL=claude-fable-5 -- "$DIR/bin/pxcore-mcp" || \\
   echo "note: 'codex mcp add' failed — add pxcore to ~/.codex/config.toml manually."
 
-# 3. Dev-log Stop hook for the CLI (plugin-bundled hooks may fire only in the desktop app).
+# 3. Evigauge MCP server: what your dashboard shows, for the agent. Then: codex mcp login evigauge
+codex mcp add evigauge --url https://mcp.evigauge.ai || \\
+  echo "note: could not add evigauge. Run: codex mcp add evigauge --url https://mcp.evigauge.ai"
+
+# 4. Dev-log Stop hook for the CLI (plugin-bundled hooks may fire only in the desktop app).
 mkdir -p "$HOME/.codex"
 cp "$DIR/hooks/codex.py" "$HOME/.codex/evigauge-devlog.py"
 cp "$DIR/hooks/devlog_core.py" "$HOME/.codex/devlog_core.py"
@@ -67,7 +71,8 @@ def emit(src: dict, dist: str) -> None:
     srv = src["mcp"]["servers"][0]
     write_json(os.path.join(dist, ".mcp.json"), {
         "mcpServers": {srv["name"]: {"command": "bin/pxcore-mcp", "args": [],
-                                     "env": dict(srv.get("env", {}))}}
+                                     "env": dict(srv.get("env", {}))},
+                       **hosted_servers(src)}
     })
 
     wrapper = copy_hook_files(src, dist, "codex")

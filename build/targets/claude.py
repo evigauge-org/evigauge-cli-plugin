@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import os
 
-from targets._common import copy_hook_files, copy_skill, copy_vendor, write_json
+from targets._common import copy_hook_files, copy_skill, copy_vendor, hosted_servers, write_json
 
 
 def emit(src: dict, dist: str) -> None:
@@ -27,7 +27,8 @@ def emit(src: dict, dist: str) -> None:
     env.update(srv.get("env", {}))
     write_json(os.path.join(dist, ".mcp.json"), {
         "mcpServers": {srv["name"]: {"command": "python3", "args": ["-m", srv["module"]],
-                                     "env": env}}
+                                     "env": env},
+                       **hosted_servers(src)}
     })
 
     # Dev-log Stop hook: copy core + the Claude wrapper, wire hooks.json (Claude shape).

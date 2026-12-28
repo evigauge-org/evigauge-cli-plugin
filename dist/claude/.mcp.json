@@ -10,6 +10,10 @@
         "PYTHONPATH": "${CLAUDE_PLUGIN_ROOT}/vendor",
         "PXCORE_MODEL": "claude-fable-5"
       }
+    },
+    "evigauge": {
+      "type": "http",
+      "url": "https://mcp.evigauge.ai"
     }
   }
 }
