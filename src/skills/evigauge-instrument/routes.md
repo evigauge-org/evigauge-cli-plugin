@@ -79,10 +79,8 @@ end-to-end in the Evigauge docs.
 
 Best ergonomics: auto-instrument, `@observe`, durable WAL.
 ```
-pip install --upgrade --pre "evigauge-trace>=0.1.0a12"
+pip install --upgrade "evigauge-trace>=1.2.2"
 ```
-`--pre` is required (every release is an alpha). `<0.1.0a12` dead-letters every
-auto-instrumented span — do not pin below it.
 
 ```python
 from evigauge.trace import init

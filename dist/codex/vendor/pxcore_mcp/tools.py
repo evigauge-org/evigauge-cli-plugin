@@ -52,7 +52,15 @@ def tool_read(arguments: Dict[str, Any]) -> List[Dict[str, Any]]:
     return _content_for(text, header=header)
 
 
+def _run_disabled() -> bool:
+    """pxcore_run runs any shell command, with the rights of whoever started the server.
+    PXCORE_DISABLE_RUN=1 takes the tool away."""
+    return os.environ.get("PXCORE_DISABLE_RUN", "").strip().lower() in ("1", "true", "yes")
+
+
 def tool_run(arguments: Dict[str, Any]) -> List[Dict[str, Any]]:
+    if _run_disabled():
+        return _content_for("pxcore: running commands is turned off (PXCORE_DISABLE_RUN)")
     text, header = ops.run_command(str(arguments.get("command", "")),
                                    float(arguments.get("timeout", 120)))
     return _content_for(text, header=header)
@@ -118,3 +126,8 @@ TOOLS = [
 
 HANDLERS = {t["name"]: t["_handler"] for t in TOOLS}
 TOOL_SPECS = [{k: v for k, v in t.items() if not k.startswith("_")} for t in TOOLS]
+
+
+def enabled_tools() -> List[Dict[str, Any]]:
+    """The tools to offer: all of them, less pxcore_run when it is turned off."""
+    return [t for t in TOOL_SPECS if t["name"] != "pxcore_run" or not _run_disabled()]

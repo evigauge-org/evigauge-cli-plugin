@@ -19,7 +19,8 @@ This plugin bundles pxcore (pure stdlib) and registers an MCP server, so four to
 available now:
 
 - `pxcore_read(path)` — read a file, returned token-efficiently.
-- `pxcore_run(command)` — run a command, output returned token-efficiently.
+- `pxcore_run(command)` — run a command, output returned token-efficiently. It runs any
+  shell command; `PXCORE_DISABLE_RUN=1` in the server's environment takes it away.
 - `pxcore_grep(pattern, path)` — search, results returned token-efficiently.
 - `pxcore_view(text, exact?)` — image a block you already hold; `exact:true` forces text.
 

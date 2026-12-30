@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, Optional
 
-from pxcore_mcp.tools import HANDLERS, TOOL_SPECS
+from pxcore_mcp.tools import HANDLERS, enabled_tools
 
 PROTOCOL_VERSION = "2025-06-18"
 SERVER_INFO = {"name": "pxcore", "version": "0.1.0"}
@@ -45,7 +45,7 @@ def handle(request: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         return _result(req_id, {})
 
     if method == "tools/list":
-        return _result(req_id, {"tools": TOOL_SPECS})
+        return _result(req_id, {"tools": enabled_tools()})
 
     if method == "tools/call":
         name = params.get("name")

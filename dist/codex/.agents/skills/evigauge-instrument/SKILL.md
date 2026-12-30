@@ -77,9 +77,11 @@ Neither is a nested JSON blob of the span.
 
 ---
 
-## RULE 1 — only these `evigauge.*` attribute keys exist (`extra="forbid"`)
+## RULE 1 — only these `evigauge.*` attribute keys exist
 
-Any other `evigauge.*` key dead-letters the span. Allowed keys:
+Any other `evigauge.*` key is not stored: the span arrives without it, and the ingest
+response names it in `ignoredFields`. A key below with a wrong type or value still
+dead-letters the span. Allowed keys:
 
 | Key | Type on wire | Notes |
 |---|---|---|
@@ -95,6 +97,7 @@ Any other `evigauge.*` key dead-letters the span. Allowed keys:
 | `evigauge.parent_reasoning_id` | string | optional DAG link |
 | `evigauge.query_text` | string | see RULE 3 |
 | `evigauge.outcome_text` | string | see RULE 3 |
+| `evigauge.request_hash` | string | optional — fingerprint of the request, so repeats are found without the text; the Python SDK sets it |
 | `evigauge.sources` | JSON string | keys: `consulted, used, dropped` (string[]), `scores` ({id:0..1}) |
 | `evigauge.source_meta` | JSON string | optional, opt-in: `{id: {name?, citation?, kind?}}` keyed by the SAME ids as `evigauge.sources` — real document name + citation for the source ledger (helper: `setEvigaugeSourceMeta`) |
 | `evigauge.conversation_id` | string | optional: groups a chat's traces into one conversation thread on the dashboard (helper: `setEvigaugeConversation`); NOT the same as correlation_id (which is fleet grouping) |
@@ -109,7 +112,7 @@ Any other `evigauge.*` key dead-letters the span. Allowed keys:
 
 Note these three are **flat and un-dotted** — `evigauge.prompt_id`, NOT
 `evigauge.prompt.id`. A dotted `evigauge.prompt.*` key is not in the envelope and
-dead-letters the span.
+is not stored.
 
 Do **not** set `evigauge.reliability` — the server computes it. `gen_ai.*` keys
 (model, tokens, system) are allowed and are NOT under the `evigauge.*` `extra=forbid`
