@@ -19,6 +19,7 @@ from pxcore.meter import Meter
 from pxcore.renderer import render
 from pxcore.renderer import fits_one_page as _fits_one_page
 from pxcore.renderer import paginate as _paginate
+from pxcore.renderer import why_not_drawable as _why_not_drawable
 from pxcore.types import (
     BlockHint, BlockLabel, Decision, Geometry, ImageWithFactsheet, KeepText,
     ModelProfile, Rendered,
@@ -77,7 +78,13 @@ def decide(block: str, profile: ModelProfile, *,
         return _keep(meter, profile, label,
                      f"{label.fidelity_class} fidelity has drifted below floor - demoted to text")
 
-    # 2c. one-page fit — never silently truncate imaged content. A block too big for a capped
+    # 2c. characters the font cannot draw — a few travel as text beside the image; a page made
+    # mostly of them (Hindi, Chinese, ...) stays text.
+    undrawable = _why_not_drawable(block)
+    if undrawable:
+        return _keep(meter, profile, label, undrawable)
+
+    # 2d. one-page fit — never silently truncate imaged content. A block too big for a capped
     # page stays text; dropping imaged rows with no error is the exact failure we forbid.
     if not _fits_one_page(block, profile.geometry):
         return _keep(meter, profile, label,

@@ -11,6 +11,7 @@ import re
 from typing import List, Tuple
 
 from pxcore.renderer import png as pngmod
+from pxcore.renderer.chars import drawable, note_tokens, why_not_drawable  # noqa: F401
 from pxcore.renderer.font import CELL, glyph_bitmap
 from pxcore.types import Geometry, Rendered
 
@@ -80,11 +81,15 @@ def _max_rows(geometry: Geometry) -> int:
     return max(1, (geometry.resample_cap - 2 * geometry.pad) // geometry.cell_h)
 
 
+def _drawn_rows(text: str, geometry: Geometry) -> int:
+    return len(_wrap(drawable(text).text, geometry.cols))
+
+
 def fits_one_page(text: str, geometry: Geometry) -> bool:
     """Does the whole block fit one capped page? If not, the caller must keep it as text OR
     paginate it (see paginate) — silently truncating imaged content would drop data with no
     error, the exact failure this product exists to avoid."""
-    return len(_wrap(text, geometry.cols)) <= _max_rows(geometry)
+    return _drawn_rows(text, geometry) <= _max_rows(geometry)
 
 
 def paginate(text: str, geometry: Geometry) -> List[str]:
@@ -96,11 +101,47 @@ def paginate(text: str, geometry: Geometry) -> List[str]:
     lets an oversized block image across MULTIPLE pages instead of falling to keep-text: every
     row lands on exactly one page, so there is no silent truncation. Each returned chunk, when
     re-wrapped by render() at the same width, is a no-op re-wrap and therefore fits_one_page."""
-    lines = _wrap(text, geometry.cols)
     mr = _max_rows(geometry)
+    if drawable(text).text != text:
+        return _paginate_raw(text, geometry, mr)
+    lines = _wrap(text, geometry.cols)
     if len(lines) <= mr:
         return [text]
     return ["\n".join(lines[i:i + mr]) for i in range(0, len(lines), mr)]
+
+
+def _paginate_raw(text: str, geometry: Geometry, max_rows: int) -> List[str]:
+    """Pages for text the font cannot draw as it stands. Each page is an exact slice of the
+    ORIGINAL text (joined, they equal the input), cut at line ends or between words so no word
+    is torn in half and its exact spelling can still be listed."""
+    if _drawn_rows(text, geometry) <= max_rows:
+        return [text]
+    budget = max_rows - 1                         # a page ending in a newline draws one more row
+    pages: List[str] = []
+    page, used = "", 0
+    for line in text.splitlines(keepends=True):
+        while line:
+            left = budget - used
+            need = _drawn_rows(line.rstrip("\r\n"), geometry)
+            if need <= left:
+                page, used, line = page + line, used + need, ""
+                continue
+            words = re.findall(r"[^ ]* +|[^ ]+$", line)
+            lo, hi = 0, len(words) - 1            # most whole words that fit in what is left
+            while lo < hi:
+                mid = (lo + hi + 1) // 2
+                if left > 0 and _drawn_rows("".join(words[:mid]), geometry) <= left:
+                    lo = mid
+                else:
+                    hi = mid - 1
+            cut = len("".join(words[:lo]))
+            if not cut and not page:              # one word longer than a page
+                cut = max(1, budget * geometry.cols // 3)
+            pages.append(page + line[:cut])
+            page, used, line = "", 0, line[cut:]
+    if page:
+        pages.append(page)
+    return pages
 
 
 def _blank_page(w: int, h: int) -> List[bytearray]:
@@ -137,7 +178,8 @@ def _tokens_for(w: int, h: int) -> int:
 
 def render(text: str, geometry: Geometry, *, with_factsheet: bool = True) -> Rendered:
     cols = geometry.cols
-    lines = _wrap(text, cols)
+    drawn = drawable(text)
+    lines = _wrap(drawn.text, cols)
     longest = max((len(ln) for ln in lines), default=1)
     g = _clamp_geometry(geometry, len(lines), longest)
     page = _blank_page(g.page_w, g.page_h)
@@ -153,5 +195,7 @@ def render(text: str, geometry: Geometry, *, with_factsheet: bool = True) -> Ren
 
     png_bytes = pngmod.encode_gray8(g.page_w, g.page_h, page)
     factsheet = build_factsheet(text) if with_factsheet else ""
+    if with_factsheet and drawn.note:
+        factsheet = "\n".join(s for s in (factsheet, drawn.note) if s)
     return Rendered(png=png_bytes, factsheet=factsheet, width=g.page_w, height=g.page_h,
-                    est_image_tokens=_tokens_for(g.page_w, g.page_h))
+                    est_image_tokens=_tokens_for(g.page_w, g.page_h) + note_tokens(drawn.note))
