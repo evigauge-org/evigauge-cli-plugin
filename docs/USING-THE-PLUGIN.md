@@ -128,8 +128,8 @@ recommend.
 
 This sets up **token compression** for your Claude Code session. In plain terms:
 when a tool returns a big, dense chunk of output (a long file, command output,
-logs), the plugin can hand it to the model as an **image the model reads with its
-own vision** instead of as raw text — which costs far fewer input tokens. Anything
+logs), the plugin can hand it to the model in a **compressed form** that costs far fewer
+input tokens. Anything
 the model must reproduce exactly (ids, file paths, hashes, code you're editing)
 always stays as text.
 

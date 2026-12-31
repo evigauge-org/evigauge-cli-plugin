@@ -173,15 +173,14 @@ fully functional, just not auto-prompted.
   **MCP tools** are MCP-native and port to all three unchanged. The pxcore **proxy** half is
   extended to all three host providers so `compress` is genuinely equal on every harness:
   - *Today:* proxy is Anthropic-only — `proxy.py` intercepts `POST /v1/messages`, forwards to
-    `api.anthropic.com`, rewrites via `compress_anthropic`. pxcore has a `to_openai` image
+    `api.anthropic.com`, rewrites via `compress_anthropic`. pxcore has a `to_openai`
     primitive but **no `compress_openai`**, and **no Gemini support at all** (no `to_gemini`,
     no `compress_gemini`).
   - *New work (in `evigauge-python-sdk` / pxcore):*
     1. **`compress_openai(body)`** — whole-request rewriter for OpenAI `chat/completions`
-       (and `/responses`): dense system + history → `image_url` content parts (primitive
+       (and `/responses`): dense system + history are compressed (primitive
        exists), active turn kept as text. For **Codex / GPT**.
-    2. **`to_gemini` + `compress_gemini(body)`** — new Gemini primitive (`inlineData` base64
-       image parts) + whole-request rewriter over `contents[]`. For **Antigravity / Gemini**.
+    2. **`to_gemini` + `compress_gemini(body)`** — new Gemini primitive  + whole-request rewriter over `contents[]`. For **Antigravity / Gemini**.
        (Heaviest piece — no Gemini code exists today.)
     3. **Multi-provider proxy** — route by endpoint: `/v1/messages`→Anthropic,
        `/v1/chat/completions`+`/responses`→OpenAI, `…:generateContent`→Gemini; upstream +
@@ -243,7 +242,7 @@ Consolidated from both research passes:
 7. Pin and record **CLI versions** tested (`codex --version`, Antigravity build).
 8. **pxcore proxy GPT + Gemini (now in scope):** confirm Codex can be pointed at the proxy
    (user-level `openai_base_url` / model-provider config — project config can't override it)
-   and that Antigravity/Gemini can be fronted; verify GPT and Gemini vision-context injection
+   and that Antigravity/Gemini can be fronted; verify that compression on GPT and Gemini
    actually reduces billed input tokens and that prompt/context caching still engages.
 
 ## 12. Testing

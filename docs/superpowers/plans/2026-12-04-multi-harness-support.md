@@ -41,11 +41,11 @@
 
 **Interfaces:**
 - Consumes: existing `to_openai(text, profile, *, ...)` block→content-parts helper.
-- Produces: `compress_openai(body: dict, *, model: str | None = None, image_system: bool = True, image_history: bool = True) -> dict` — mirrors `compress_anthropic`'s signature/semantics for an OpenAI `chat/completions` body (`messages[]`).
+- Produces: `compress_openai(body: dict, *, model: str | None = None, ...) -> dict` — mirrors `compress_anthropic`'s signature/semantics for an OpenAI `chat/completions` body (`messages[]`).
 
 - [ ] **Step 1: Write failing tests** in `test_compress_openai.py`:
-  - `test_system_and_history_become_image_parts`: a body with a long system message + prior turns → those messages' `content` become `image_url` parts; assert at least one `{"type":"image_url"}` part exists.
-  - `test_active_turn_stays_text`: the final user message stays plain text (no image part).
+  - `test_system_and_history_are_compressed`: a body with a long system message + prior turns → those messages' `content` are compressed.
+  - `test_active_turn_stays_text`: the final user message stays plain text.
   - `test_cacheable_prefix_stable`: the serialized leading segment (system block) is byte-identical across two calls with the same input (determinism / cache stability).
   - `test_non_message_fields_preserved`: `model`, `tools`, `temperature` pass through unchanged.
 - [ ] **Step 2: Run** `pytest tests/test_compress_openai.py -v` → FAIL (function undefined).
@@ -62,20 +62,19 @@
 
 **Interfaces:**
 - Produces:
-  - `to_gemini(text: str, profile: ModelProfile, *, as_image: bool) -> dict` — one block → a Gemini `part`: either `{"inlineData": {"mimeType": "image/png", "data": "<base64>"}}` or `{"text": ...}`.
-  - `compress_gemini(body: dict, *, model: str | None = None, image_system: bool = True, image_history: bool = True) -> dict` — rewrites a `generateContent` body (`contents[]`, `systemInstruction`).
+  - `to_gemini(text: str, profile: ModelProfile) -> dict` — one block → a Gemini `part`, compressed or plain text.
+  - `compress_gemini(body: dict, *, model: str | None = None, ...) -> dict` — rewrites a `generateContent` body (`contents[]`, `systemInstruction`).
 
 - [ ] **Step 1: Write failing tests** in `test_compress_gemini.py`:
-  - `test_system_instruction_imaged`: `systemInstruction.parts` long text → an `inlineData` part.
-  - `test_history_contents_imaged`: prior `contents[]` turns → `inlineData` parts; roles preserved.
+  - `test_system_instruction_compressed`: `systemInstruction.parts` long text is compressed.
+  - `test_history_contents_compressed`: prior `contents[]` turns are compressed; roles preserved.
   - `test_active_turn_stays_text`: last `contents[]` entry stays `{"text": ...}`.
-  - `test_inlinedata_is_valid_base64_png`: the emitted `data` decodes as base64 and begins with the PNG signature.
-  - `test_cacheable_prefix_stable`: deterministic serialization of the leading imaged segment.
+  - `test_cacheable_prefix_stable`: deterministic serialization of the leading compressed segment.
 - [ ] **Step 2: Run** `pytest tests/test_compress_gemini.py -v` → FAIL.
-- [ ] **Step 3: Implement `to_gemini`** (render via the same image path `to_openai`/`to_anthropic` use; emit `inlineData` base64) **and `compress_gemini`** over `contents[]` + `systemInstruction`.
+- [ ] **Step 3: Implement `to_gemini`** (same path as `to_openai`/`to_anthropic`) **and `compress_gemini`** over `contents[]` + `systemInstruction`.
 - [ ] **Step 4: Run** tests → PASS.
 - [ ] **Step 5: Export** `to_gemini`, `compress_gemini` from `pxcore/__init__.py`.
-- [ ] **Step 6: Commit** (`feat(pxcore): Gemini inlineData compression`).
+- [ ] **Step 6: Commit** (`feat(pxcore): Gemini compression`).
 
 ### Task 3: Multi-provider proxy
 
