@@ -53,14 +53,21 @@ def build_factsheet(text: str) -> str:
 # --- layout + raster --------------------------------------------------------
 
 def _wrap(text: str, cols: int) -> List[str]:
+    """Lines of at most `cols` characters, broken between words: a word torn across two lines is
+    the easiest thing on a page to misread. Only the one space at the break is not drawn."""
     out: List[str] = []
     for line in text.replace("\t", "    ").split("\n"):
         if not line:
             out.append("")
             continue
         while len(line) > cols:
-            out.append(line[:cols])
-            line = line[cols:]
+            k = line.rfind(" ", 1, cols + 1)
+            if k < cols // 2:                     # no space near the end: cut a very long word
+                out.append(line[:cols])
+                line = line[cols:]
+            else:
+                out.append(line[:k])
+                line = line[k + 1:]
         out.append(line)
     return out
 
@@ -151,13 +158,15 @@ def _blank_page(w: int, h: int) -> List[bytearray]:
 def _draw_char(page: List[bytearray], ch: str, x0: int, y0: int,
                cell_w: int, cell_h: int, page_w: int, page_h: int) -> None:
     bmp = glyph_bitmap(ch)                        # 8x8 of 0/1
-    sx = cell_w / CELL
-    sy = cell_h / CELL
+    # Whole-number letter sizes only. Cell pixels left over become space between letters and
+    # rows, which models read better than letters stretched unevenly to fill the cell.
+    sx = cell_w / CELL if cell_w < CELL else cell_w // CELL
+    sy = cell_h / CELL if cell_h < CELL else cell_h // CELL
     for gy in range(CELL):
         for gx in range(CELL):
             if not bmp[gy][gx]:
                 continue
-            # nearest-neighbour scale the 8x8 glyph into the cell (no anti-alias, on purpose)
+            # nearest-neighbour scale, no anti-alias, on purpose
             for py in range(int(gy * sy), int((gy + 1) * sy) or int(gy * sy) + 1):
                 yy = y0 + py
                 if yy < 0 or yy >= page_h:

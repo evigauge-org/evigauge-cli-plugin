@@ -9,32 +9,71 @@
 # itself judged by an LLM would be neither deterministic nor zero-egress.
 from __future__ import annotations
 
+import random
 import re
-from typing import Callable, Dict, List, Optional, Tuple
+from typing import Callable, Dict, Iterator, List, Optional, Tuple
 
-from pxcore.renderer import render
+from pxcore.renderer import _max_rows, _wrap, render
 from pxcore.types import Geometry, ModelProfile, Probe, ProbeResult
 
-BATTERY_VERSION = 1
+# 2: reading is checked on FULL pages. Version 1 showed a few words on a tiny picture, and a
+# model that passed it read only 47% of a full page correctly.
+BATTERY_VERSION = 2
 
-# Candidate geometries the sweep tries. Long edge stays within a conservative resample cap.
+# Candidate layouts, densest first: letters touching, then space between rows, then also
+# between letters. The sweep stops at the first one the model reads.
 _GEOMETRIES = [
-    Geometry(1568, 728, 7, 7, 1568, 2),
     Geometry(1568, 728, 8, 8, 1568, 2),
-    Geometry(1568, 728, 10, 10, 1568, 2),
-    Geometry(768, 1024, 8, 8, 1024, 2),
+    Geometry(1568, 728, 8, 10, 1568, 2),
+    Geometry(1568, 728, 9, 11, 1568, 2),
 ]
 
 
-# --- probe content (deterministic; no randomness so a run is reproducible) --
+# --- probe content (made up, and the same on every run) ----------------------
 
-def _arith_items() -> List[Tuple[str, str]]:
-    # novel arithmetic — dense-numeric reading. Deterministic operands.
-    out = []
-    for i in range(1, 21):
-        a, b = 1000 + i * 37, 700 + i * 53
-        out.append((f"{a} + {b} = ?", str(a + b)))
-    return out
+_FIRST = ["Arden", "Belmor", "Corvin", "Delmar", "Eastby", "Farlow", "Garnet", "Hollin", "Istead", "Jarrow", "Kelby",
+          "Lorton", "Mossley", "Norwick", "Orrell", "Penrow", "Quinby"]
+_LAST = ["Mill", "Quay", "Ridge", "Station", "Grove", "Harbour", "Lodge", "Works", "Bridge", "Yard", "Tower", "Park"]
+_TOWN = ["Kelso", "Porthin", "Marsden", "Oakham", "Tilbury", "Wexcombe", "Ashford", "Brinley"]
+
+# (name on the page, question, answer)
+Item = Tuple[str, str, str]
+
+
+def _fill(rows: Iterator[Tuple[str, Item]], geometry: Geometry, questions: int) -> Tuple[str, List[Item]]:
+    """One page filled to the bottom, with questions spread evenly from top to bottom."""
+    page, items, used = [], [], 0
+    for line, item in rows:
+        used += len(_wrap(line, geometry.cols))
+        if used > _max_rows(geometry):
+            break
+        page.append(line)
+        items.append(item)
+    return "\n".join(page), [items[int((k + .5) * len(items) / questions)] for k in range(questions)]
+
+
+def _full_pages(geometry: Geometry, pages: int = 3, questions: int = 10) -> List[Tuple[str, List[Item]]]:
+    """Prose: many similar sentences, so the model must find the right row and read it."""
+    def rows(rnd: random.Random) -> Iterator[Tuple[str, Item]]:
+        names = [f"{a} {b}" for a in _FIRST for b in _LAST]
+        rnd.shuffle(names)
+        for i, name in enumerate(names):
+            year, staff = str(rnd.randint(1850, 1999)), str(rnd.randint(110, 989))
+            ask = ((f"In what year did {name} open?", year) if i % 2 else
+                   (f"How many people does {name} employ?", staff))
+            yield (f"{name} in {rnd.choice(_TOWN)} opened in {year} after a long delay caused by poor weather. "
+                   f"It employs {staff} people, most of whom live nearby and have worked there for years."), (name, *ask)
+    return [_fill(rows(random.Random(11 + p)), geometry, questions) for p in range(pages)]
+
+
+def _table_pages(geometry: Geometry, pages: int = 2, questions: int = 10) -> List[Tuple[str, List[Item]]]:
+    """Keyed records, as an API or database returns them: find the row for a key."""
+    def rows(rnd: random.Random) -> Iterator[Tuple[str, Item]]:
+        for n in rnd.sample(range(1000, 10000), 400):
+            key, total = f"rec-{n}", str(rnd.randint(1000, 9999))
+            yield (f'{{"id": "{key}", "town": "{rnd.choice(_TOWN)}", "status": "{rnd.choice(["open", "closed", "held"])}", '
+                   f'"total": {total}, "items": {rnd.randint(10, 99)}}}'), (key, f"What is the total for {key}?", total)
+    return [_fill(rows(random.Random(31 + p)), geometry, questions) for p in range(pages)]
 
 
 def _hex_items() -> List[Tuple[str, str]]:
@@ -48,45 +87,31 @@ def _hex_items() -> List[Tuple[str, str]]:
     return out
 
 
-def _state_items() -> List[Tuple[str, str]]:
-    # state tracking — a small table of key=value the model reads back after mutations.
-    out = []
-    for i in range(10):
-        k = f"k{i}"
-        v = str(100 + i * 11)
-        table = "\n".join(f"{k2}={100 + j * 11}" for j, k2 in enumerate(f"k{n}" for n in range(10)))
-        out.append((f"{table}\n\nWhat is the value of {k}?", v))
-    return out
-
-
 def build_probes(geometry: Geometry) -> List[Probe]:
     # Probe class -> content class it calibrates:
-    #   arith -> GIST   (read a value in place and use it)
+    #   page  -> GIST   (find a sentence on a full page and read a value in it)
+    #   table -> LOOKUP (find the value for a given key among a page of rows)
     #   hex   -> EXACT  (reproduce a verbatim string)
-    #   state -> LOOKUP (find the value for a given key among many rows)
     probes: List[Probe] = []
-    for i, (q, a) in enumerate(_arith_items()):
-        r = render(q, geometry, with_factsheet=False)
-        probes.append(Probe(f"arith_{i}", "gist", r.png,
-                            "Read the arithmetic in the image and give only the number.",
-                            a, "numeric"))
+    for kind, cls, pages in (("page", "gist", _full_pages(geometry)), ("table", "lookup", _table_pages(geometry))):
+        for p, (text, items) in enumerate(pages):
+            png = render(text, geometry, with_factsheet=False).png
+            for i, (_name, question, answer) in enumerate(items):
+                probes.append(Probe(f"{kind}{p}_{i}", cls, png, question + " Answer with the number only.", answer, "numeric"))
     for i, (q, a) in enumerate(_hex_items()):
         r = render(q, geometry, with_factsheet=False)
         probes.append(Probe(f"hex_{i}", "exact", r.png,
                             "Read the hex string in the image and repeat it exactly.",
                             a, "exact"))
-    for i, (q, a) in enumerate(_state_items()):
-        r = render(q, geometry, with_factsheet=False)
-        probes.append(Probe(f"state_{i}", "lookup", r.png,
-                            "Read the table in the image and answer.", a, "exact"))
     return probes
 
 
 # --- scoring ----------------------------------------------------------------
 
 def _num(s: str) -> Optional[int]:
-    m = re.search(r"-?\d+", s.replace(",", ""))
-    return int(m.group(0)) if m else None
+    """The LAST number: a model that shows its work ends with the answer."""
+    found = re.findall(r"-?\d+", s.replace(",", ""))
+    return int(found[-1]) if found else None
 
 
 def score(probe: Probe, model_answer: str) -> bool:
@@ -142,27 +167,19 @@ def run_battery(model_id: str, ask: AskModel, *,
                 chars_per_vision_token: float = 3.1,
                 fidelity_floor: float = 0.9,
                 calibrated_at: str = "") -> ModelProfile:
-    """GEOMETRY SWEEP + scoring. Runs the battery at each candidate geometry, keeps the one
-    whose reference pass-rate clears the floor with the most chars/token (densest safe page).
-    Falls back to the highest-fidelity geometry if none clears the floor (it will simply
-    image nothing — safe)."""
-    geometries = geometries or _GEOMETRIES
-    best: Optional[Tuple[ModelProfile, float]] = None
-
-    for g in geometries:
-        probes = build_probes(g)
+    """Try each layout, densest first, and keep the first one the model reads: the most saving
+    that is still safe. If none clears the floor, keep the best-read one; its score is below
+    the floor, so it images nothing."""
+    best: Optional[ModelProfile] = None
+    for g in geometries or _GEOMETRIES:
         results = [ProbeResult(p.probe_id, p.fidelity_class, score(p, ask(p.prompt, p.png)))
-                   for p in probes]
+                   for p in build_probes(g)]
         prof = derive_profile(model_id, g, results,
                               chars_per_vision_token=chars_per_vision_token,
                               fidelity_floor=fidelity_floor, calibrated_at=calibrated_at)
-        ref = prof.fidelity("gist")     # gist gates the bulk of imageable content
-        # rank: prefer clearing the floor; among those, denser cell = more chars/token.
-        rank = (1 if ref >= fidelity_floor else 0, g.cols * g.rows)
-        if best is None or rank > best[1] or (best is not None and rank == best[1]
-                                              and ref > best[0].fidelity("gist")):
-            best = (prof, rank)   # type: ignore[assignment]
-
-    return best[0] if best else derive_profile(model_id, geometries[0], [],
-                                                chars_per_vision_token=chars_per_vision_token,
-                                                fidelity_floor=fidelity_floor)
+        if best is None or prof.fidelity("gist") > best.fidelity("gist"):
+            best = prof
+        if prof.fidelity("gist") >= fidelity_floor:
+            return prof
+    assert best is not None
+    return best

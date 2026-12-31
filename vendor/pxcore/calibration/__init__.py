@@ -10,8 +10,10 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
-from typing import Dict, Optional
+from dataclasses import replace
+from typing import Dict, Optional, Set
 
 from pxcore.types import Geometry, ModelProfile
 
@@ -20,6 +22,22 @@ _PROFILE_DIR = os.path.join(os.path.dirname(__file__), "profiles")
 # A model we have never seen images nothing. It is safe, not useless: run the battery (B) to
 # earn imaging on. This is the correct direction to fail.
 UNKNOWN_FLOOR = 0.90
+
+# Battery 1 passed models on pictures of a few words, so a pass on it proves too little.
+MIN_BATTERY = 2
+
+_log = logging.getLogger("pxcore")
+_warned: Set[str] = set()
+
+
+def _still_proven(p: ModelProfile) -> ModelProfile:
+    if p.battery_version >= MIN_BATTERY:
+        return p
+    if p.model_id not in _warned:
+        _warned.add(p.model_id)
+        _log.warning("pxcore: the saved check for %s is from an older, easier test, so compression is off for it. "
+                     "Run it again to calibrate this model.", p.model_id)
+    return replace(p, fidelity_scores={k: 0.0 for k in p.fidelity_scores})
 
 
 def _geom(d: Dict) -> Geometry:
@@ -82,7 +100,7 @@ def load_profile(model_id: str) -> ModelProfile:
     local = os.path.join(_local_dir(), f"{safe}.json")
     if os.path.exists(local):
         try:
-            return _from_dict(json.loads(open(local, encoding="utf-8").read()))
+            return _still_proven(_from_dict(json.loads(open(local, encoding="utf-8").read())))
         except (OSError, ValueError, KeyError):
             pass
     prebaked = os.path.join(_PROFILE_DIR, f"{safe}.json")

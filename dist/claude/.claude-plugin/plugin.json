@@ -1,7 +1,7 @@
 {
   "name": "evigauge",
   "description": "Evigauge developer tooling: instrument any project for observability, audit system instructions for prompt-injection, a local agent-queryable dev-log, pxcore token compression, and the Evigauge MCP server so your agent can read what Evigauge found and fix it.",
-  "version": "0.7.2",
+  "version": "0.7.3",
   "author": {
     "name": "Evigauge",
     "url": "https://evigauge.ai"

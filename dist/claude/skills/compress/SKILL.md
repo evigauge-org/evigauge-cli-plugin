@@ -45,12 +45,15 @@ text. A score is never asserted without a measurement.
 To calibrate, run the battery against the model that will consume the images. In this
 environment the running agent *is* that model, so it can calibrate itself:
 
-1. Generate the probe set with pxcore's battery (novel arithmetic, verbatim 12-char hex,
-   state-tracking) at each candidate geometry.
+1. Generate the probe set with pxcore's battery at each candidate geometry: full pages of
+   prose, full pages of a keyed table, and verbatim hex (65 questions per geometry).
 2. For each probe image, have the model read it and answer; score exact-match (no LLM judge).
 3. Write the local profile with the measured fidelity scores + the densest geometry that
    clears the floor. `pxcore` then images reference content **only** where the model proved
    it reads it back reliably; exact content always stays text.
+
+A calibration made before pxcore 1.3.0 no longer counts, because the old check was too easy.
+Compression stays off for that model until the check is run again.
 
 Run it from the bundled package:
 
